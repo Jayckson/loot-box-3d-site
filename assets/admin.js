@@ -10,6 +10,61 @@ const money = v => v == null ? "Sob consulta" :
 
 let products = [];
 let apiAvailable = false;
+let catalogSearch = "", catalogPage = 1;
+
+// --- Busca nas listas do admin: insensível a maiúsculas e acentos.
+// Cada termo precisa aparecer em algum campo; termos de telefone
+// (só dígitos e pontuação) comparam apenas os dígitos do WhatsApp.
+const normalizeText = v => String(v ?? "").normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function matchesSearch(query, fields, phones = []){
+  const q = normalizeText(query);
+  if (!q) return true;
+  const texts = fields.map(normalizeText);
+  const phoneDigits = phones.map(v => String(v ?? "").replace(/\D/g, ""));
+  return q.split(/\s+/).every(term => {
+    if (texts.some(t => t.includes(term))) return true;
+    const digits = term.replace(/\D/g, "");
+    return digits.length >= 2 && /^[\d()+\-.]+$/.test(term) &&
+      phoneDigits.some(d => d.includes(digits));
+  });
+}
+function bindSearch(inputId, apply){
+  const input = $(inputId), clear = $(inputId + "-clear");
+  const sync = () => { clear.hidden = !input.value; apply(input.value.trim()); };
+  input.addEventListener("input", sync);
+  clear.onclick = () => { input.value = ""; sync(); input.focus(); };
+}
+function clearSearch(inputId){
+  const input = $(inputId);
+  if (input) input.value = "";
+  const clear = $(inputId + "-clear");
+  if (clear) clear.hidden = true;
+}
+
+// Paginação das listas do admin (20/página), mantendo o índice
+// original de cada item para as ações agirem no registro certo.
+const ADMIN_PAGE_SIZE = 20;
+function paginate(visible, page){
+  const totalPages = Math.max(1, Math.ceil(visible.length / ADMIN_PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), totalPages);
+  const start = (current - 1) * ADMIN_PAGE_SIZE;
+  return {items: visible.slice(start, start + ADMIN_PAGE_SIZE),
+          page: current, totalPages, total: visible.length};
+}
+function renderPagination(navId, pg, label, onPage){
+  const nav = $(navId);
+  nav.hidden = pg.totalPages <= 1;
+  if (nav.hidden) { nav.innerHTML = ""; return; }
+  nav.innerHTML =
+    `<button type="button" class="page-btn" data-page="prev" ${pg.page<=1?"disabled":""}
+       aria-label="Página anterior ${label}">← Anterior</button>
+     <span class="page-info" role="status">Página <strong>${pg.page}</strong> de ${pg.totalPages} · ${pg.total} ${pg.total===1?"item":"itens"}</span>
+     <button type="button" class="page-btn" data-page="next" ${pg.page>=pg.totalPages?"disabled":""}
+       aria-label="Próxima página ${label}">Próxima →</button>`;
+  nav.querySelectorAll("[data-page]").forEach(b => b.onclick = () =>
+    onPage(pg.page + (b.dataset.page === "next" ? 1 : -1)));
+}
 
 const passwordInput = $("#password");
 passwordInput.value = sessionStorage.getItem("lootbox3d-admin-password") || "";
@@ -142,8 +197,20 @@ async function persist(){
 }
 
 function render(){
-  $("#count").textContent = products.length;
-  $("#rows").innerHTML = products.map((p,i) => `<tr class="${p.active===false ? "inactive" : ""}">
+  const visible = products.map((p,i) => ({p,i}))
+    .filter(({p}) => matchesSearch(catalogSearch, [p.name, p.category, p.description]));
+  $("#count").textContent = catalogSearch
+    ? `${visible.length} de ${products.length}` : products.length;
+  const empty = $("#catalog-empty");
+  empty.hidden = visible.length > 0;
+  empty.textContent = catalogSearch
+    ? `Nenhum item encontrado para "${catalogSearch}".`
+    : "Nenhum item no catálogo ainda.";
+  const pg = paginate(visible, catalogPage);
+  catalogPage = pg.page;
+  renderPagination("#catalog-pagination", pg, "do catálogo",
+    page => { catalogPage = page; render(); });
+  $("#rows").innerHTML = pg.items.map(({p,i}) => `<tr class="${p.active===false ? "inactive" : ""}">
     <td><strong>${esc(p.name)}</strong>${p.featured ? " ⭐" : ""}${p.active===false ? '<span class="pill-off">Desativado</span>' : ""}${p.instagramUrl ? ` <a href="${esc(p.instagramUrl)}" target="_blank" rel="noopener" title="Ver post no Instagram">📷</a>` : ""}</td>
     <td>${esc(p.category)}</td>
     <td>${p.priceFrom && p.price!=null ? "a partir de " : ""}${money(p.price)}</td>
@@ -212,7 +279,8 @@ $("#form").addEventListener("submit", async e => {
     color: $("#f-color").value
   };
   const idx = products.findIndex(p => p.id === item.id);
-  if (idx >= 0) products[idx] = item; else products.unshift(item);
+  if (idx >= 0) products[idx] = item;
+  else { products.unshift(item); catalogSearch = ""; catalogPage = 1; clearSearch("#catalog-search"); }
   resetForm(); render(); await persist();
 });
 
@@ -229,13 +297,15 @@ $("#import-file").addEventListener("change", async e => {
     const data = JSON.parse(await file.text());
     const list = Array.isArray(data) ? data : data.products;
     if (!Array.isArray(list)) throw new Error("formato inválido");
-    products = list; render(); await persist();
+    products = list; catalogSearch = ""; catalogPage = 1; clearSearch("#catalog-search");
+    render(); await persist();
     feedback(`Importados ${list.length} itens.`);
   } catch(err) { feedback("Arquivo inválido: " + err.message); }
   e.target.value = "";
 });
 
 $("#reload").onclick = load;
+bindSearch("#catalog-search", v => { catalogSearch = v; catalogPage = 1; render(); });
 
 // --- Tela de login: o formulário só aparece após validar a senha no servidor.
 async function tryLogin(password) {
@@ -283,32 +353,8 @@ $("#logout").onclick = () => {
 // ================= Pedidos + Controle de Impressões =================
 let orders = [], jobs = [];
 let ordersFilter = "", jobsFilter = "";
-const ADMIN_PAGE_SIZE = 20; // pedidos e trabalhos por página
+let ordersSearch = "", jobsSearch = "";
 let ordersPage = 1, jobsPage = 1;
-
-// Fatia a lista visível mantendo o índice original de cada item
-// (as ações usam data-attributes com esse índice) e recua a página
-// se ela ficar vazia após excluir/filtrar.
-function paginate(visible, page){
-  const totalPages = Math.max(1, Math.ceil(visible.length / ADMIN_PAGE_SIZE));
-  const current = Math.min(Math.max(1, page), totalPages);
-  const start = (current - 1) * ADMIN_PAGE_SIZE;
-  return {items: visible.slice(start, start + ADMIN_PAGE_SIZE),
-          page: current, totalPages, total: visible.length};
-}
-function renderPagination(navId, pg, label, onPage){
-  const nav = $(navId);
-  nav.hidden = pg.totalPages <= 1;
-  if (nav.hidden) { nav.innerHTML = ""; return; }
-  nav.innerHTML =
-    `<button type="button" class="page-btn" data-page="prev" ${pg.page<=1?"disabled":""}
-       aria-label="Página anterior ${label}">← Anterior</button>
-     <span class="page-info" role="status">Página <strong>${pg.page}</strong> de ${pg.totalPages} · ${pg.total} ${pg.total===1?"item":"itens"}</span>
-     <button type="button" class="page-btn" data-page="next" ${pg.page>=pg.totalPages?"disabled":""}
-       aria-label="Próxima página ${label}">Próxima →</button>`;
-  nav.querySelectorAll("[data-page]").forEach(b => b.onclick = () =>
-    onPage(pg.page + (b.dataset.page === "next" ? 1 : -1)));
-}
 const authHeaders = () => ({"content-type":"application/json",
   "x-admin-password": passwordInput.value});
 const waDigits = raw => {
@@ -358,8 +404,15 @@ function renderOrders(){
   const badge = $("#orders-count");
   badge.hidden = !novos; badge.textContent = novos;
   const visibleOrders = orders.map((o,i) => ({o,i}))
-    .filter(({o}) => !ordersFilter || o.status === ordersFilter);
-  $("#orders-empty").hidden = visibleOrders.length > 0;
+    .filter(({o}) => (!ordersFilter || o.status === ordersFilter) &&
+      matchesSearch(ordersSearch, [o.name, o.product], [o.whatsapp]));
+  $("#orders-total").textContent = (ordersFilter || ordersSearch)
+    ? `${visibleOrders.length} de ${orders.length}` : orders.length;
+  const ordersEmpty = $("#orders-empty");
+  ordersEmpty.hidden = visibleOrders.length > 0;
+  ordersEmpty.textContent = ordersSearch
+    ? `Nenhum pedido encontrado para "${ordersSearch}".`
+    : ordersFilter ? "Nenhum pedido com esse status." : "Nenhum pedido ainda.";
   const ordersPg = paginate(visibleOrders, ordersPage);
   ordersPage = ordersPg.page;
   renderPagination("#orders-pagination", ordersPg, "dos pedidos",
@@ -407,6 +460,7 @@ function renderOrders(){
     });
     o.status = "aprovado";
     jobsPage = 1; jobsFilter = ""; $("#jobs-filter").value = "";
+    jobsSearch = ""; clearSearch("#jobs-search");
     await persistJobs(); await persistOrders();
     showTab("impressoes");
     $("#jobs-feedback").textContent =
@@ -416,6 +470,7 @@ function renderOrders(){
 }
 $("#orders-reload").onclick = loadOrders;
 $("#orders-filter").onchange = e => { ordersFilter = e.target.value; ordersPage = 1; renderOrders(); };
+bindSearch("#orders-search", v => { ordersSearch = v; ordersPage = 1; renderOrders(); });
 
 // ---- Impressões (controle migrado) ----
 async function loadJobs(){
@@ -460,10 +515,15 @@ function renderJobs(){
     `<div><span>Em produção</span><strong>${producao}</strong></div>` +
     `<div><span>Prontos</span><strong>${prontos}</strong></div>`;
   const visibleJobs = jobs.map((j,i) => ({j,i}))
-    .filter(({j}) => !jobsFilter || j.status === jobsFilter);
-  $("#jobs-count").textContent = jobsFilter
+    .filter(({j}) => (!jobsFilter || j.status === jobsFilter) &&
+      matchesSearch(jobsSearch, [j.cliente, j.produto, j.material, j.cor], [j.telefone]));
+  $("#jobs-count").textContent = (jobsFilter || jobsSearch)
     ? `${visibleJobs.length} de ${jobs.length}` : jobs.length;
-  $("#jobs-empty").hidden = visibleJobs.length > 0;
+  const jobsEmpty = $("#jobs-empty");
+  jobsEmpty.hidden = visibleJobs.length > 0;
+  jobsEmpty.textContent = jobsSearch
+    ? `Nenhum trabalho encontrado para "${jobsSearch}".`
+    : jobsFilter ? "Nenhum trabalho com esse status." : "Nenhum trabalho ainda.";
   const jobsPg = paginate(visibleJobs, jobsPage);
   jobsPage = jobsPg.page;
   renderPagination("#jobs-pagination", jobsPg, "dos trabalhos",
@@ -566,12 +626,14 @@ $("#job-form").addEventListener("submit", async e => {
   };
   const idx = jobs.findIndex(j => j.id === job.id);
   if (idx >= 0) { job.createdAt = jobs[idx].createdAt; jobs[idx] = job; }
-  else { jobs.unshift(job); jobsPage = 1; jobsFilter = ""; $("#jobs-filter").value = ""; }
+  else { jobs.unshift(job); jobsPage = 1; jobsFilter = ""; $("#jobs-filter").value = "";
+    jobsSearch = ""; clearSearch("#jobs-search"); }
   resetJobForm();
   await persistJobs();
 });
 $("#jobs-reload").onclick = loadJobs;
 $("#jobs-filter").onchange = e => { jobsFilter = e.target.value; jobsPage = 1; renderJobs(); };
+bindSearch("#jobs-search", v => { jobsSearch = v; jobsPage = 1; renderJobs(); });
 $("#jobs-export").onclick = () => {
   const blob = new Blob([JSON.stringify(jobs, null, 2)], {type:"application/json"});
   const a = document.createElement("a");

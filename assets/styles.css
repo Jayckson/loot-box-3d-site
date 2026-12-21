@@ -168,3 +168,14 @@ select.status-select option{color:#0F172A}
 .image-preview[hidden]{display:none}
 .image-preview img{max-width:180px;max-height:180px;width:auto;height:auto;object-fit:cover;
   border-radius:12px;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07)}
+
+/* Busca nas listas do admin (catálogo, pedidos, trabalhos) */
+.admin-search{display:flex;gap:.45rem;align-items:center;flex:1 1 280px;max-width:520px}
+.admin-search input{flex:1;min-width:0;padding:.6rem .95rem;border-radius:999px;
+  border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);
+  color:#fff;font-family:inherit;font-size:1rem}
+.admin-search input::placeholder{color:var(--muted)}
+.admin-search input:focus{outline:3px solid var(--ciano);border-color:transparent}
+.admin-search .search-clear{white-space:nowrap}
+.admin-search .search-clear[hidden]{display:none}
+.admin-search .search-clear:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}

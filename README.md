@@ -116,11 +116,12 @@ mudar o status, excluir ou **virar trabalho de impressão** (o pedido passa
 automaticamente para “aprovado”). A lista de pedidos nunca é
 pública: só o admin (senha) lê.
 
-**Paginação:** catálogo público com 8 cards por página; no admin,
-Pedidos e Impressões com 20 itens por página (anterior/próxima +
-“Página X de Y”). Buscar ou trocar o filtro volta para a página 1;
-o selo de pedidos novos e o resumo das Impressões contam o total,
-não só a página exibida.
+**Busca e paginação:** catálogo público com 8 cards por página; no
+admin, Catálogo, Pedidos e Impressões têm campo de busca (insensível a
+maiúsculas e acentos; WhatsApp pode ser buscado só pelos dígitos) e
+20 itens por página (anterior/próxima + “Página X de Y”). Buscar ou
+trocar o filtro volta para a página 1; o selo de pedidos novos e o
+resumo das Impressões contam o total, não só a página exibida.
 
 ### Ativar o aviso por e-mail (Jayckson + Elba)
 

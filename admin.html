@@ -100,12 +100,21 @@
 
   <section class="panel">
     <h2>Itens do catálogo (<span id="count">0</span>)</h2>
+    <div class="filter-row">
+      <div class="admin-search">
+          <label class="sr-only" for="catalog-search">Buscar no catálogo</label>
+          <input id="catalog-search" type="search" placeholder="🔎 Buscar por nome, categoria ou descrição…" aria-label="Buscar no catálogo" autocomplete="off">
+          <button class="btn btn-secondary btn-small search-clear" id="catalog-search-clear" type="button" hidden aria-label="Limpar busca">✕ Limpar</button>
+        </div>
+    </div>
     <div style="overflow-x:auto">
     <table>
       <thead><tr><th>Nome</th><th>Categoria</th><th>Preço</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     </div>
+    <p id="catalog-empty" class="muted" hidden>Nenhum item encontrado.</p>
+    <nav id="catalog-pagination" class="pagination" aria-label="Paginação do catálogo" hidden></nav>
     <div class="row-actions" style="margin-top:1rem">
       <button class="btn btn-secondary btn-small" id="export" type="button">Exportar JSON</button>
       <label class="btn btn-secondary btn-small" for="import-file">Importar JSON</label>
@@ -118,9 +127,14 @@
 
   <div id="tab-pedidos" hidden>
     <section class="panel">
-      <h2>Pedidos do site</h2>
+      <h2>Pedidos do site (<span id="orders-total">0</span>)</h2>
       <p class="muted">Pedidos enviados pelo formulário do site. Chame o cliente no WhatsApp para combinar pagamento e entrega.</p>
       <div class="filter-row">
+        <div class="admin-search">
+          <label class="sr-only" for="orders-search">Buscar pedidos</label>
+          <input id="orders-search" type="search" placeholder="🔎 Buscar por cliente, produto ou WhatsApp…" aria-label="Buscar pedidos" autocomplete="off">
+          <button class="btn btn-secondary btn-small search-clear" id="orders-search-clear" type="button" hidden aria-label="Limpar busca">✕ Limpar</button>
+        </div>
         <label for="orders-filter">Filtrar por status</label>
         <select class="status-select" id="orders-filter">
           <option value="">Todos</option>
@@ -176,6 +190,11 @@
     <section class="panel">
       <h2>Trabalhos (<span id="jobs-count">0</span>)</h2>
       <div class="filter-row">
+        <div class="admin-search">
+          <label class="sr-only" for="jobs-search">Buscar trabalhos de impressão</label>
+          <input id="jobs-search" type="search" placeholder="🔎 Buscar por cliente, produto, WhatsApp, material ou cor…" aria-label="Buscar trabalhos de impressão" autocomplete="off">
+          <button class="btn btn-secondary btn-small search-clear" id="jobs-search-clear" type="button" hidden aria-label="Limpar busca">✕ Limpar</button>
+        </div>
         <label for="jobs-filter">Filtrar por status</label>
         <select class="status-select" id="jobs-filter">
           <option value="">Todos</option>
