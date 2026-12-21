@@ -3,6 +3,7 @@ import {onRequestGet, onRequestPost, onRequestAuth} from "./functions/api/produc
 import {onOrdersGet, onOrdersPost, onOrdersPut} from "./functions/api/orders.js";
 import {onRequestCode, onVerifyCode, onAuthMe, onLogout} from "./functions/api/auth.js";
 import {onJobsGet, onJobsPut} from "./functions/api/jobs.js";
+import {onLogoEmailPng} from "./functions/api/logo-email.js";
 
 const routes = {
   "/api/auth": {POST: onRequestAuth},
@@ -12,7 +13,8 @@ const routes = {
   "/api/auth/logout": {POST: onLogout},
   "/api/products": {GET: onRequestGet, POST: onRequestPost},
   "/api/orders": {GET: onOrdersGet, POST: onOrdersPost, PUT: onOrdersPut},
-  "/api/jobs": {GET: onJobsGet, PUT: onJobsPut}
+  "/api/jobs": {GET: onJobsGet, PUT: onJobsPut},
+  "/assets/logo-email.png": {GET: onLogoEmailPng}
 };
 
 export default {
