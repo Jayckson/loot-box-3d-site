@@ -1,0 +1,12 @@
+# Configuração do Cloudflare Pages — Loot Box 3D
+# Sem segredos aqui: a senha do admin vai em Settings > Variables and secrets
+# do projeto Pages (ADMIN_PASSWORD), nunca neste arquivo.
+name = "loot-box-3d"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-01"
+
+# KV namespace já criado na conta (lootbox3d-catalogo).
+# No painel do Pages, confirme o binding LOOTBOX_KV apontando para ele (README).
+[[kv_namespaces]]
+binding = "LOOTBOX_KV"
+id = "860a0fb4c866495cb72881ff00414fef"

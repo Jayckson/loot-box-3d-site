@@ -1,0 +1,82 @@
+// Catálogo público da Loot Box 3D.
+// Ordem de leitura: 1) API (/api/products, Cloudflare Pages + KV)
+// 2) data/products.json  3) seed embutido abaixo (funciona até abrindo o arquivo local).
+const SEED = [
+  {id:"arvore-porta-retrato",name:"Árvore de Natal Porta-Retrato",category:"Miniaturas & Colecionáveis",price:18,priceFrom:false,description:"Árvore de Natal impressa em 3D com espaço para foto — o presente que vira decoração todo ano.",image:"",featured:true,color:"#16A34A"},
+  {id:"robo-articulado",name:"Robô Articulado",category:"Miniaturas & Colecionáveis",price:39.9,priceFrom:true,description:"Robozinho com articulações móveis, impresso em PLA. Diversão garantida na prateleira e na mão.",image:"",featured:true,color:"#06B6D4"},
+  {id:"porta-papel-pernas",name:"Porta-Papel Higiênico com Pernas Articuladas",category:"Organizadores Temáticos",price:34.1,priceFrom:true,description:"O organizador mais divertido do banheiro: perninhas articuladas que abraçam o rolo.",image:"",featured:false,color:"#7C3AED"},
+  {id:"mini-arvore-personalizada",name:"Mini Árvore de Natal Personalizada",category:"Miniaturas & Colecionáveis",price:null,priceFrom:true,description:"Mini árvore decorativa e personalizada — o queridinho do nosso Instagram. Consulte cores e tamanhos.",image:"",featured:true,color:"#DC2626"},
+  {id:"chaveiro-geek",name:"Chaveiro Geek Personalizado",category:"Chaveiros Geek",price:15,priceFrom:true,description:"Seu personagem, logo ou símbolo favorito em chaveiro impresso em 3D, em até 4 cores.",image:"",featured:false,color:"#F59E0B"},
+  {id:"miniatura-rpg",name:"Miniatura de RPG / Colecionável",category:"Miniaturas & Colecionáveis",price:40,priceFrom:true,description:"Miniaturas para mesa de RPG e coleção, com acabamento manual e opção de pintura.",image:"",featured:false,color:"#7C3AED"},
+  {id:"action-figure",name:"Action Figure Sob Encomenda",category:"Action Figures",price:80,priceFrom:true,description:"Seu herói ou vilão favorito em figura colecionável, feita sob demanda no tamanho que você escolher.",image:"",featured:false,color:"#DB2777"},
+  {id:"organizador-tematico",name:"Organizador Temático",category:"Organizadores Temáticos",price:50,priceFrom:true,description:"Suportes e organizadores com a cara do seu setup: controles, fones, cartas e muito mais.",image:"",featured:false,color:"#0891B2"},
+  {id:"loot-box-surpresa",name:"Loot Box Surpresa",category:"Loot Box Surpresa",price:60,priceFrom:true,description:"Uma caixa de tesouros geek surpresa, montada no seu tema favorito. Cada peça, um loot desbloqueado!",image:"",featured:true,color:"#7C3AED"}
+];
+const INSTAGRAM = "https://www.instagram.com/lootbox3d_/";
+// CONFIGURÁVEL: quando houver WhatsApp comercial oficial, troque INSTAGRAM pelo link wa.me do negócio.
+let products = SEED, activeCategory = "Todas", query = "";
+
+const $ = s => document.querySelector(s);
+const money = v => v == null ? "Sob consulta" :
+  v.toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function loadProducts(){
+  for (const url of ["/api/products", "data/products.json"]) {
+    try {
+      const r = await fetch(url, {headers:{accept:"application/json"}});
+      if (!r.ok) continue;
+      const data = await r.json();
+      const list = Array.isArray(data) ? data : data.products;
+      if (Array.isArray(list) && list.length) return list;
+    } catch(e) { /* tenta a próxima fonte */ }
+  }
+  return SEED;
+}
+
+function renderFilters(){
+  const cats = ["Todas", ...new Set(products.map(p => p.category).filter(Boolean))];
+  $("#filters").innerHTML = cats.map(c =>
+    `<button type="button" class="chip ${c===activeCategory?"active":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+  document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    activeCategory = b.dataset.cat; renderFilters(); renderGrid();
+  });
+}
+
+function card(p){
+  const color = /^#[0-9a-f]{6}$/i.test(p.color||"") ? p.color : "#7C3AED";
+  const media = p.image
+    ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`
+    : `<span class="initial" aria-hidden="true">${esc((p.name||"?").trim()[0])}</span>`;
+  return `<article class="card">
+    <div class="card-media" style="background:linear-gradient(135deg,${color},#0F172A 130%)">
+      ${media}${p.featured ? '<span class="badge">Destaque</span>' : ""}
+    </div>
+    <div class="card-body">
+      <span class="card-cat">${esc(p.category)}</span>
+      <h3>${esc(p.name)}</h3>
+      <p>${esc(p.description)}</p>
+      <div class="price">${p.priceFrom && p.price!=null ? "<small>a partir de</small> " : ""}${money(p.price)}</div>
+      <a class="btn" href="${INSTAGRAM}" target="_blank" rel="noopener">Encomendar</a>
+    </div>
+  </article>`;
+}
+
+function renderGrid(){
+  const q = query.trim().toLowerCase();
+  const list = products.filter(p =>
+    (activeCategory==="Todas" || p.category===activeCategory) &&
+    (!q || `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(q)));
+  // Destaques primeiro, mantendo a ordem cadastrada.
+  list.sort((a,b) => (b.featured?1:0) - (a.featured?1:0));
+  $("#grid").innerHTML = list.map(card).join("");
+  $("#empty").hidden = list.length > 0;
+  $("#catalog-status").textContent =
+    `${list.length} ${list.length===1 ? "item" : "itens"} no catálogo` +
+    (activeCategory!=="Todas" ? ` em ${activeCategory}` : "");
+}
+
+$("#search").addEventListener("input", e => { query = e.target.value; renderGrid(); });
+loadProducts().then(list => { products = list; renderFilters(); renderGrid(); });
+renderFilters(); renderGrid();

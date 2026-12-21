@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loot Box 3D — Sua caixa de tesouros geek em 3D</title>
+<meta name="description" content="Impressão 3D geek & pop sob demanda em Fortaleza: chaveiros, miniaturas, action figures, organizadores temáticos e loot boxes surpresa. Desbloqueie seu próximo loot!">
+<meta property="og:title" content="Loot Box 3D">
+<meta property="og:description" content="Sua caixa de tesouros geek em 3D. Do digital para a sua prateleira.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='10' y='30' width='80' height='60' rx='10' fill='%237C3AED'/%3E%3Crect x='42' y='30' width='16' height='60' fill='%23FACC15'/%3E%3Cpath d='M10 30 L50 8 L90 30' fill='%2306B6D4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="#inicio" aria-label="Loot Box 3D — início">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="30" width="80" height="60" rx="10" fill="#7C3AED"/><rect x="42" y="30" width="16" height="60" fill="#FACC15"/><path d="M10 30 L50 8 L90 30" fill="#06B6D4"/></svg>
+    <span>LOOT BOX <strong>3D</strong></span>
+  </a>
+  <nav>
+    <a href="#catalogo">Catálogo</a>
+    <a href="#sobre">Sobre</a>
+    <a href="#como-funciona">Como funciona</a>
+    <a class="nav-cta" href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">@lootbox3d_</a>
+  </nav>
+</header>
+
+<main id="inicio">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Impressão 3D geek &amp; pop sob demanda · Fortaleza</p>
+      <h1>Sua caixa de tesouros <span class="grad">geek em 3D</span></h1>
+      <p class="lead">Desbloqueie seu próximo loot: peças colecionáveis e personalizadas, com acabamento manual premium e preço acessível — do digital para a sua prateleira.</p>
+      <div class="hero-actions">
+        <a class="btn btn-cta" href="#catalogo">Ver o catálogo</a>
+        <a class="btn btn-ghost" href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">Encomendar no Instagram</a>
+      </div>
+      <ul class="hero-badges">
+        <li>Feito sob demanda</li><li>Acabamento manual</li><li>Unboxing temático</li>
+      </ul>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="loot-cube">
+        <svg viewBox="0 0 200 200"><rect x="25" y="70" width="150" height="110" rx="16" fill="#7C3AED"/><rect x="88" y="70" width="24" height="110" fill="#FACC15"/><path d="M25 70 L100 25 L175 70" fill="#06B6D4"/><circle cx="100" cy="118" r="17" fill="#0F172A"/><circle cx="100" cy="118" r="9" fill="#FACC15"/></svg>
+        <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span><span class="spark s4"></span>
+      </div>
+      <p>Cada peça, um loot desbloqueado</p>
+    </div>
+  </section>
+
+  <section id="catalogo" class="section">
+    <div class="section-head">
+      <h2>Catálogo de loots</h2>
+      <p>Busque, filtre por categoria e encomende pelo Instagram. Preços “a partir de” variam com tamanho, cores e personalização.</p>
+    </div>
+    <div class="toolbar">
+      <label class="search">
+        <span class="sr-only">Buscar no catálogo</span>
+        <input id="search" type="search" placeholder="Buscar: robô, chaveiro, árvore…" autocomplete="off">
+      </label>
+      <div id="filters" class="filters" role="group" aria-label="Filtrar por categoria"></div>
+    </div>
+    <p id="catalog-status" class="status" role="status"></p>
+    <div id="grid" class="grid"></div>
+    <p id="empty" class="empty" hidden>Nenhum loot encontrado com esse filtro. Tenta outra busca — ou pede uma peça personalizada no Instagram!</p>
+  </section>
+
+  <section id="sobre" class="section split">
+    <div>
+      <h2>Sobre a Loot Box 3D</h2>
+      <p>A Loot Box 3D nasceu em Fortaleza para transformar o universo de anime, games, RPG e cultura pop em objetos reais: colecionáveis, presentes criativos e peças que contam a sua história.</p>
+      <p>Cada encomenda é impressa sob demanda, com acabamento manual e a experiência de abrir um loot — porque receber a peça faz parte da diversão.</p>
+    </div>
+    <ul class="price-ranges">
+      <li><span>Chaveiros Geek</span><strong>R$ 15–25</strong></li>
+      <li><span>Miniaturas &amp; Colecionáveis</span><strong>R$ 40–90</strong></li>
+      <li><span>Action Figures</span><strong>R$ 80–180</strong></li>
+      <li><span>Organizadores Temáticos</span><strong>R$ 50–120</strong></li>
+      <li><span>Loot Box Surpresa</span><strong>R$ 60–100</strong></li>
+    </ul>
+  </section>
+
+  <section id="como-funciona" class="section">
+    <div class="section-head"><h2>Como funciona</h2><p>Do pedido à prateleira, em cinco passos.</p></div>
+    <ol class="steps">
+      <li><strong>Pedido</strong><span>Você chama no Instagram, conta a ideia e recebe o orçamento.</span></li>
+      <li><strong>Modelagem</strong><span>Preparamos o modelo 3D no tamanho e nas cores combinadas.</span></li>
+      <li><strong>Impressão</strong><span>A peça nasce camada por camada na impressora.</span></li>
+      <li><strong>Acabamento</strong><span>Limpeza, montagem e pintura manual quando o projeto pede.</span></li>
+      <li><strong>Entrega</strong><span>Seu loot chega pronto para desbloquear e exibir.</span></li>
+    </ol>
+  </section>
+
+  <section class="section contact">
+    <h2>Pronto para desbloquear o seu?</h2>
+    <p>Chama a gente no Instagram, manda a referência da peça que você sonha e a gente orça sem compromisso.</p>
+    <!-- CONFIGURÁVEL: troque o link abaixo pelo WhatsApp comercial quando houver um número oficial do negócio. Não use número pessoal. -->
+    <a class="btn btn-cta" href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">Falar com a @lootbox3d_</a>
+  </section>
+</main>
+
+<footer>
+  <p><strong>Loot Box 3D</strong> · Fortaleza · <a href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">@lootbox3d_</a></p>
+  <p class="muted">Cada peça, um loot desbloqueado. · <a href="admin.html">Área administrativa</a></p>
+</footer>
+<script src="assets/app.js"></script>
+</body>
+</html>

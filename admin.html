@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin — Loot Box 3D</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='10' y='30' width='80' height='60' rx='10' fill='%237C3AED'/%3E%3Crect x='42' y='30' width='16' height='60' fill='%23FACC15'/%3E%3Cpath d='M10 30 L50 8 L90 30' fill='%2306B6D4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="index.html">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="30" width="80" height="60" rx="10" fill="#7C3AED"/><rect x="42" y="30" width="16" height="60" fill="#FACC15"/><path d="M10 30 L50 8 L90 30" fill="#06B6D4"/></svg>
+    <span>LOOT BOX <strong>3D</strong> · Admin</span>
+  </a>
+  <nav><a href="index.html">Ver site</a></nav>
+</header>
+
+<main class="admin-wrap">
+  <h1>Área administrativa</h1>
+  <p id="mode" class="notice" role="status">Verificando conexão com a API…</p>
+
+  <section class="panel">
+    <h2>Acesso</h2>
+    <div class="field">
+      <label for="password">Senha do admin</label>
+      <input id="password" type="password" autocomplete="current-password"
+             placeholder="A senha definida na variável ADMIN_PASSWORD do Cloudflare Pages">
+    </div>
+    <p>A senha fica só nesta aba (sessionStorage) e é enviada apenas para a API do próprio site ao salvar.
+       Sem API configurada, o admin funciona em <strong>modo local</strong> neste navegador.</p>
+  </section>
+
+  <section class="panel">
+    <h2 id="form-title">Cadastrar nova impressão</h2>
+    <form id="form">
+      <input type="hidden" id="f-id">
+      <div class="form-grid">
+        <div class="field"><label for="f-name">Nome *</label><input id="f-name" required></div>
+        <div class="field"><label for="f-category">Categoria *</label>
+          <input id="f-category" list="categories" required placeholder="Ex.: Chaveiros Geek">
+          <datalist id="categories">
+            <option value="Chaveiros Geek"></option>
+            <option value="Miniaturas &amp; Colecionáveis"></option>
+            <option value="Action Figures"></option>
+            <option value="Organizadores Temáticos"></option>
+            <option value="Loot Box Surpresa"></option>
+          </datalist>
+        </div>
+        <div class="field"><label for="f-price">Preço (R$) — vazio = sob consulta</label>
+          <input id="f-price" type="number" min="0" step="0.01" placeholder="39.90"></div>
+        <div class="field"><label for="f-image">Imagem (URL)</label>
+          <input id="f-image" type="url" placeholder="https://… (opcional)"></div>
+        <div class="field"><label for="f-color">Cor do card (quando sem foto)</label>
+          <input id="f-color" type="color" value="#7C3AED"></div>
+        <div class="field">
+          <label class="check"><input id="f-pricefrom" type="checkbox" checked> Preço “a partir de”</label>
+          <label class="check"><input id="f-featured" type="checkbox"> Destaque no catálogo</label>
+        </div>
+      </div>
+      <div class="field"><label for="f-description">Descrição</label>
+        <textarea id="f-description" rows="3"></textarea></div>
+      <div class="row-actions">
+        <button class="btn btn-cta" type="submit">Salvar item</button>
+        <button class="btn btn-secondary" type="button" id="cancel-edit" hidden>Cancelar edição</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Itens do catálogo (<span id="count">0</span>)</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Nome</th><th>Categoria</th><th>Preço</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    </div>
+    <div class="row-actions" style="margin-top:1rem">
+      <button class="btn btn-secondary btn-small" id="export" type="button">Exportar JSON</button>
+      <label class="btn btn-secondary btn-small" for="import-file">Importar JSON</label>
+      <input id="import-file" type="file" accept="application/json" hidden>
+      <button class="btn btn-secondary btn-small" id="reload" type="button">Recarregar do servidor</button>
+    </div>
+    <p id="feedback" role="status"></p>
+  </section>
+</main>
+<script src="assets/admin.js"></script>
+</body>
+</html>
