@@ -123,7 +123,7 @@
   <div class="order-box panel">
     <button type="button" class="lightbox-close" id="order-close" aria-label="Fechar pedido">×</button>
     <h2 id="order-title">Solicitar pedido</h2>
-    <p class="muted">Deixe seu contato: a gente chama você no WhatsApp para combinar pagamento e entrega.</p>
+    <p class="muted" id="order-subtitle">Deixe seu contato: a gente chama você no WhatsApp para combinar pagamento e entrega.</p>
     <form id="order-form" novalidate>
       <div class="field"><label for="o-name">Seu nome *</label>
         <input id="o-name" autocomplete="name" required maxlength="120" placeholder="Como podemos te chamar?"></div>
@@ -142,8 +142,7 @@
       <button type="submit" class="btn btn-cta" id="order-submit" style="width:100%">Enviar pedido</button>
     </form>
     <div id="order-success" hidden>
-      <p style="font-size:1.1rem">Pedido recebido! 🎮</p>
-      <p class="muted">Obrigado! A gente chama você no WhatsApp informado para combinar pagamento e entrega.</p>
+      <p class="muted" style="margin:.2rem 0 1rem">Obrigado! A gente chama você no WhatsApp informado para combinar pagamento e entrega.</p>
       <button type="button" class="btn btn-cta" id="order-done" style="width:100%">Fechar</button>
     </div>
   </div>

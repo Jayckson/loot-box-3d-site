@@ -170,9 +170,15 @@ function fillOrderProducts(selected){
     `<option value="${esc(n)}" ${n===selected?"selected":""}>${esc(n)}</option>`).join("");
 }
 let orderLastFocused = null;
+let orderSucceeded = false;
 function openOrder(productName, btn){
   orderLastFocused = btn || null;
   fillOrderProducts(productName || "Peça personalizada");
+  // Estado limpo: título/subtítulo do formulário voltam (sem resíduo da
+  // confirmação) e, se o pedido anterior foi enviado, os campos zeram.
+  if (orderSucceeded) { $("#order-form").reset(); orderSucceeded = false; }
+  $("#order-title").textContent = "Solicitar pedido";
+  $("#order-subtitle").hidden = false;
   $("#order-form").hidden = false;
   $("#order-success").hidden = true;
   $("#order-feedback").textContent = "";
@@ -231,6 +237,11 @@ $("#order-form").addEventListener("submit", async e => {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || "Não consegui enviar. Tente de novo.");
+    // Confirmação: o título vira "Pedido recebido! 🎮" e o subtítulo do
+    // formulário some (não faz sentido nessa tela).
+    orderSucceeded = true;
+    $("#order-title").textContent = "Pedido recebido! 🎮";
+    $("#order-subtitle").hidden = true;
     $("#order-form").hidden = true;
     $("#order-success").hidden = false;
     $("#order-done").focus();
