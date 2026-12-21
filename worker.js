@@ -14,7 +14,7 @@ const routes = {
   "/api/products": {GET: onRequestGet, POST: onRequestPost},
   "/api/orders": {GET: onOrdersGet, POST: onOrdersPost, PUT: onOrdersPut},
   "/api/jobs": {GET: onJobsGet, PUT: onJobsPut},
-  "/assets/logo-email.png": {GET: onLogoEmailPng}
+  "/assets/logo-email.png": {GET: onLogoEmailPng, HEAD: onLogoEmailPng}
 };
 
 export default {
