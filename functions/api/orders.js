@@ -1,29 +1,16 @@
 // API de pedidos — Loot Box 3D (Worker + KV binding LOOTBOX_KV).
 // POST /api/orders  público: cliente solicita pedido (nome + WhatsApp).
-// GET  /api/orders  admin (x-admin-password): lista pedidos.
+// GET  /api/orders  admin (sessão ou senha de emergência): lista pedidos.
 // PUT  /api/orders  admin: salva a lista inteira (status/exclusões).
 // Notificação por e-mail configurável: NOTIFY_EMAILS (separados por vírgula)
 // + BREVO_API_KEY (recomendado, plano gratuito) ou RESEND_API_KEY.
 // Sem provedor configurado, o pedido é salvo normalmente e aparece no admin.
 
+import {json, requireAdmin} from "./auth.js";
+
 const KEY = "orders";
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: {"content-type": "application/json; charset=utf-8", "cache-control": "no-store"}
-  });
 const str = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
 
-function timingSafeEqual(a, b) {
-  if (!a || !b || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-function isAdmin(request, env) {
-  return !!env.ADMIN_PASSWORD &&
-    timingSafeEqual(request.headers.get("x-admin-password") || "", env.ADMIN_PASSWORD);
-}
 
 // Normaliza WhatsApp brasileiro: retorna "55DDD9XXXXXXXX" ou null.
 export function normalizeWhats(raw) {
@@ -42,7 +29,7 @@ async function readOrders(env) {
 
 export async function onOrdersGet({request, env}) {
   if (!env.LOOTBOX_KV) return json({error: "KV não configurado."}, 503);
-  if (!isAdmin(request, env)) return json({error: "Não autorizado."}, 401);
+  if (!(await requireAdmin(request, env)).ok) return json({error: "Não autorizado."}, 401);
   return json({orders: await readOrders(env)});
 }
 
@@ -65,7 +52,7 @@ function sanitizeOrder(o) {
 
 export async function onOrdersPut({request, env}) {
   if (!env.LOOTBOX_KV) return json({error: "KV não configurado."}, 503);
-  if (!isAdmin(request, env)) return json({error: "Não autorizado."}, 401);
+  if (!(await requireAdmin(request, env)).ok) return json({error: "Não autorizado."}, 401);
   let body;
   try { body = await request.json(); } catch { return json({error: "JSON inválido."}, 400); }
   const list = Array.isArray(body) ? body : body.orders;

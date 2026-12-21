@@ -24,22 +24,57 @@
 
   <section class="panel" id="login-panel">
     <h2>Entrar</h2>
-    <form id="login-form">
+    <p>Entre com seu e-mail: enviamos um código de 6 dígitos para você confirmar.
+       Sem senha para decorar — a sessão fica ativa neste aparelho por 7 dias.</p>
+
+    <form id="email-form">
       <div class="field">
-        <label for="password">Senha do admin</label>
-        <input id="password" type="password" autocomplete="current-password" required
-               placeholder="A senha definida na variável ADMIN_PASSWORD da Cloudflare">
+        <label for="login-email">Seu e-mail</label>
+        <input id="login-email" type="email" autocomplete="email" required
+               placeholder="voce@exemplo.com">
       </div>
       <div class="row-actions">
-        <button class="btn btn-cta" type="submit" id="login-btn">Entrar</button>
+        <button class="btn btn-cta" type="submit" id="email-btn">Enviar código</button>
       </div>
-      <p id="login-feedback" role="status"></p>
     </form>
-    <p>A senha é validada no servidor e fica só nesta aba (sessionStorage).</p>
+
+    <form id="code-form" hidden>
+      <p>Enviamos um código para <strong id="code-email-label"></strong>.
+         Ele vale por 10 minutos.</p>
+      <div class="field">
+        <label for="login-code">Código de 6 dígitos</label>
+        <input id="login-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+               pattern="[0-9]{6}" maxlength="6" required placeholder="000000"
+               style="letter-spacing:.35em;font-size:1.3rem;text-align:center">
+      </div>
+      <div class="row-actions">
+        <button class="btn btn-cta" type="submit" id="code-btn">Entrar</button>
+        <button class="btn btn-secondary" type="button" id="resend-btn" disabled>Reenviar código</button>
+        <button class="btn btn-secondary" type="button" id="change-email-btn">Trocar e-mail</button>
+      </div>
+    </form>
+
+    <p id="login-feedback" role="status"></p>
+
+    <details id="emergency-login">
+      <summary>Entrar com a senha de emergência</summary>
+      <form id="login-form" style="margin-top:1rem">
+        <div class="field">
+          <label for="password">Senha do admin</label>
+          <input id="password" type="password" autocomplete="current-password" required
+                 placeholder="A senha definida na variável ADMIN_PASSWORD da Cloudflare">
+        </div>
+        <div class="row-actions">
+          <button class="btn btn-secondary" type="submit" id="login-btn">Entrar com senha</button>
+        </div>
+      </form>
+      <p>Use só se o login por e-mail não funcionar. A senha fica só nesta aba.</p>
+    </details>
   </section>
 
   <div id="admin-area" hidden>
-  <div class="row-actions" style="margin-bottom:1rem">
+  <div class="row-actions" style="margin-bottom:1rem;align-items:center">
+    <span id="logged-user" class="muted" role="status"></span>
     <button class="btn btn-secondary btn-small" id="logout" type="button">Sair</button>
   </div>
   <div class="tabs" role="tablist" aria-label="Seções do admin">

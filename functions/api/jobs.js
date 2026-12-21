@@ -1,23 +1,10 @@
 // API do controle de impressões — Loot Box 3D (Worker + KV).
-// GET /api/jobs  admin (x-admin-password): lista trabalhos.
+// GET /api/jobs  admin (sessão ou senha de emergência): lista trabalhos.
 // PUT /api/jobs  admin: salva a lista inteira.
+import {json, requireAdmin} from "./auth.js";
+
 const KEY = "jobs";
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: {"content-type": "application/json; charset=utf-8", "cache-control": "no-store"}
-  });
 const str = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
-function timingSafeEqual(a, b) {
-  if (!a || !b || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-function isAdmin(request, env) {
-  return !!env.ADMIN_PASSWORD &&
-    timingSafeEqual(request.headers.get("x-admin-password") || "", env.ADMIN_PASSWORD);
-}
 const STATUS = ["orçamento", "fila", "imprimindo", "pronto", "entregue"];
 function cents(v) {
   const n = Number(v);
@@ -45,13 +32,13 @@ function sanitizeJob(j) {
 }
 export async function onJobsGet({request, env}) {
   if (!env.LOOTBOX_KV) return json({error: "KV não configurado."}, 503);
-  if (!isAdmin(request, env)) return json({error: "Não autorizado."}, 401);
+  if (!(await requireAdmin(request, env)).ok) return json({error: "Não autorizado."}, 401);
   const stored = await env.LOOTBOX_KV.get(KEY, {type: "json"});
   return json({jobs: Array.isArray(stored) ? stored : []});
 }
 export async function onJobsPut({request, env}) {
   if (!env.LOOTBOX_KV) return json({error: "KV não configurado."}, 503);
-  if (!isAdmin(request, env)) return json({error: "Não autorizado."}, 401);
+  if (!(await requireAdmin(request, env)).ok) return json({error: "Não autorizado."}, 401);
   let body;
   try { body = await request.json(); } catch { return json({error: "JSON inválido."}, 400); }
   const list = Array.isArray(body) ? body : body.jobs;

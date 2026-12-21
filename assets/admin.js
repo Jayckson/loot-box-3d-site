@@ -1,5 +1,6 @@
 // Admin do catálogo Loot Box 3D.
-// Com API (Cloudflare Pages Functions + KV): salva no servidor, protegido por ADMIN_PASSWORD.
+// Login por e-mail + código (sessão em cookie HttpOnly, 7 dias);
+// senha de emergência (ADMIN_PASSWORD) como plano B.
 // Sem API: modo local (localStorage) + exportar/importar JSON. Nunca fica travado.
 const LS_KEY = "lootbox3d-products";
 const $ = s => document.querySelector(s);
@@ -67,9 +68,22 @@ function renderPagination(navId, pg, label, onPage){
 }
 
 const passwordInput = $("#password");
-passwordInput.value = sessionStorage.getItem("lootbox3d-admin-password") || "";
-passwordInput.addEventListener("input", () =>
-  sessionStorage.setItem("lootbox3d-admin-password", passwordInput.value));
+// Cabeçalhos das chamadas admin: o cookie de sessão vai automático
+// (mesma origem); a senha de emergência, se usada, vai no header.
+const authHeaders = () => {
+  const headers = {"content-type": "application/json"};
+  if (passwordInput.value) headers["x-admin-password"] = passwordInput.value;
+  return headers;
+};
+let sessionExpiredShown = false;
+function sessionExpired(){
+  if (sessionExpiredShown) return;
+  sessionExpiredShown = true;
+  $("#admin-area").hidden = true;
+  $("#login-panel").hidden = false;
+  $("#login-feedback").textContent =
+    "Sua sessão expirou. Entre de novo para continuar — nada foi perdido.";
+}
 
 function feedback(msg){ $("#feedback").textContent = msg; }
 
@@ -138,7 +152,7 @@ async function load(){
       if (Array.isArray(list)) {
         products = list; apiAvailable = true;
         $("#mode").innerHTML = "<strong>Modo servidor:</strong> catálogo lido da API (KV). " +
-          "Ao salvar, informe a senha do admin — as alterações valem para todos os visitantes.";
+          "Ao salvar, as alterações valem para todos os visitantes.";
         render(); return;
       }
     }
@@ -155,7 +169,7 @@ async function load(){
         } catch(e) {}
       }
       $("#mode").innerHTML = "<strong>Modo servidor:</strong> o banco do catálogo ainda está vazio. " +
-        "Confira os itens, informe a senha do admin e salve qualquer item — essa primeira gravação " +
+        "Confira os itens e salve qualquer item — essa primeira gravação " +
         "popula o banco e passa a valer para todos os visitantes.";
       render(); return;
     }
@@ -180,16 +194,15 @@ async function load(){
 async function persist(){
   localStorage.setItem(LS_KEY, JSON.stringify(products));
   if (!apiAvailable) { feedback("Salvo neste navegador (modo local)."); return; }
-  const password = passwordInput.value;
-  if (!password) { feedback("Informe a senha do admin para salvar no servidor. Cópia local guardada."); return; }
   try {
     const r = await fetch("/api/products", {
       method: "POST",
-      headers: {"content-type":"application/json", "x-admin-password": password},
+      headers: authHeaders(),
       body: JSON.stringify({products})
     });
     const data = await r.json().catch(() => ({}));
     if (r.ok) feedback("Salvo no servidor! O catálogo público já está atualizado.");
+    else if (r.status === 401) { feedback("Sessão expirada. Cópia local guardada."); sessionExpired(); }
     else feedback("Servidor recusou: " + (data.error || r.status) + ". Cópia local guardada.");
   } catch(e) {
     feedback("Não consegui falar com a API. Cópia local guardada — tente de novo.");
@@ -307,46 +320,157 @@ $("#import-file").addEventListener("change", async e => {
 $("#reload").onclick = load;
 bindSearch("#catalog-search", v => { catalogSearch = v; catalogPage = 1; render(); });
 
-// --- Tela de login: o formulário só aparece após validar a senha no servidor.
-async function tryLogin(password) {
-  const r = await fetch("api/auth", {method: "POST", headers: {"x-admin-password": password}});
-  return r.ok;
+// --- Login: e-mail + código de 6 dígitos (sessão de 7 dias em cookie
+// HttpOnly). A senha antiga continua como acesso de emergência.
+const loginFeedback = msg => { $("#login-feedback").textContent = msg; };
+let loginEmail = "";
+let resendTimer = null;
+
+function showLoginStep(step){
+  $("#email-form").hidden = step !== "email";
+  $("#code-form").hidden = step !== "code";
 }
-async function enterAdmin() {
+function startResendCooldown(seconds){
+  const btn = $("#resend-btn");
+  clearInterval(resendTimer);
+  let left = seconds;
+  const tick = () => {
+    btn.disabled = left > 0;
+    btn.textContent = left > 0 ? `Reenviar código (${left}s)` : "Reenviar código";
+    if (left <= 0) clearInterval(resendTimer);
+    left--;
+  };
+  tick();
+  resendTimer = setInterval(tick, 1000);
+}
+async function requestCode(email){
+  const r = await fetch("/api/auth/request-code", {
+    method: "POST", headers: {"content-type": "application/json"},
+    body: JSON.stringify({email})
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Não consegui enviar o código agora.");
+  return data;
+}
+async function enterAdmin(label){
+  sessionExpiredShown = false;
+  $("#logged-user").textContent = label ? `Logado como ${label}` : "";
   $("#login-panel").hidden = true;
   $("#admin-area").hidden = false;
   await load();
   loadOrders();
   loadJobs();
 }
+$("#email-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("#email-btn"); btn.disabled = true;
+  loginFeedback("Enviando o código…");
+  try {
+    loginEmail = $("#login-email").value.trim().toLowerCase();
+    const data = await requestCode(loginEmail);
+    $("#code-email-label").textContent = loginEmail;
+    $("#login-code").value = "";
+    showLoginStep("code");
+    startResendCooldown(data.retryAfterSeconds || 60);
+    loginFeedback(data.message ||
+      "Se o e-mail estiver autorizado, enviamos um código de 6 dígitos.");
+    $("#login-code").focus();
+  } catch(err) {
+    loginFeedback(err.message || "Não consegui falar com o servidor. Tente de novo.");
+  } finally { btn.disabled = false; }
+});
+$("#code-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("#code-btn"); btn.disabled = true;
+  loginFeedback("Conferindo o código…");
+  try {
+    const r = await fetch("/api/auth/verify", {
+      method: "POST", headers: {"content-type": "application/json"},
+      body: JSON.stringify({email: loginEmail, code: $("#login-code").value.trim()})
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok) {
+      localStorage.setItem("lootbox3d-admin-email", loginEmail);
+      loginFeedback("");
+      await enterAdmin(data.email || loginEmail);
+    } else {
+      loginFeedback(data.error || "Código inválido ou expirado. Peça um novo código.");
+      $("#login-code").select();
+    }
+  } catch(err) {
+    loginFeedback("Não consegui falar com o servidor. Tente de novo.");
+  } finally { btn.disabled = false; }
+});
+$("#resend-btn").onclick = async () => {
+  startResendCooldown(60);
+  loginFeedback("Enviando um novo código…");
+  try {
+    const data = await requestCode(loginEmail);
+    loginFeedback(data.message ||
+      "Se o e-mail estiver autorizado, enviamos um novo código.");
+  } catch(err) {
+    loginFeedback(err.message || "Não consegui reenviar agora. Tente de novo.");
+  }
+};
+$("#change-email-btn").onclick = () => {
+  clearInterval(resendTimer);
+  showLoginStep("email");
+  loginFeedback("");
+  $("#login-email").focus();
+};
+
+// Acesso de emergência com a senha antiga (ADMIN_PASSWORD).
+async function tryPasswordLogin(password) {
+  const r = await fetch("/api/auth", {method: "POST",
+    headers: {"x-admin-password": password}});
+  return r.ok;
+}
 $("#login-form").addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("#login-btn"); btn.disabled = true;
-  $("#login-feedback").textContent = "Validando…";
+  loginFeedback("Validando…");
   try {
-    if (await tryLogin(passwordInput.value)) {
+    if (await tryPasswordLogin(passwordInput.value)) {
       sessionStorage.setItem("lootbox3d-admin-password", passwordInput.value);
-      await enterAdmin();
+      loginFeedback("");
+      await enterAdmin("admin (senha de emergência)");
     } else {
-      $("#login-feedback").textContent = "Senha incorreta. Tente de novo.";
+      loginFeedback("Senha incorreta. Tente de novo.");
     }
   } catch(err) {
-    $("#login-feedback").textContent = "Não consegui falar com o servidor. Tente de novo.";
+    loginFeedback("Não consegui falar com o servidor. Tente de novo.");
   } finally { btn.disabled = false; }
 });
-$("#logout").onclick = () => {
+$("#logout").onclick = async () => {
+  try { await fetch("/api/auth/logout", {method: "POST"}); } catch(e) {}
   sessionStorage.removeItem("lootbox3d-admin-password");
   passwordInput.value = "";
   $("#admin-area").hidden = true;
   $("#login-panel").hidden = false;
-  $("#login-feedback").textContent = "Você saiu do admin.";
+  showLoginStep("email");
+  loginFeedback("Você saiu do admin.");
 };
-// Sessão já autenticada nesta aba: entra direto, revalidando no servidor.
+// Ao abrir: se já há sessão válida neste aparelho, entra direto;
+// senão, tenta a senha de emergência guardada nesta aba.
 (async () => {
+  const remembered = localStorage.getItem("lootbox3d-admin-email");
+  if (remembered) $("#login-email").value = remembered;
+  try {
+    const r = await fetch("/api/auth/me", {headers: {accept: "application/json"}});
+    if (r.ok) {
+      const data = await r.json().catch(() => ({}));
+      await enterAdmin(data.email || "admin");
+      return;
+    }
+  } catch(e) {}
   const saved = sessionStorage.getItem("lootbox3d-admin-password");
   if (saved) {
     passwordInput.value = saved;
-    try { if (await tryLogin(saved)) await enterAdmin(); } catch(e) {}
+    try {
+      if (await tryPasswordLogin(saved)) {
+        await enterAdmin("admin (senha de emergência)");
+      }
+    } catch(e) {}
   }
 })();
 
@@ -355,8 +479,6 @@ let orders = [], jobs = [];
 let ordersFilter = "", jobsFilter = "";
 let ordersSearch = "", jobsSearch = "";
 let ordersPage = 1, jobsPage = 1;
-const authHeaders = () => ({"content-type":"application/json",
-  "x-admin-password": passwordInput.value});
 const waDigits = raw => {
   let d = String(raw || "").replace(/\D/g, "");
   if (d.length === 11) d = "55" + d;
@@ -379,6 +501,7 @@ function showTab(name){
 async function loadOrders(){
   try {
     const r = await fetch("/api/orders", {headers: authHeaders()});
+    if (r.status === 401) { sessionExpired(); orders = []; renderOrders(); return; }
     if (!r.ok) throw new Error(r.status);
     orders = (await r.json()).orders || [];
   } catch(e) {
@@ -391,6 +514,7 @@ async function persistOrders(){
   try {
     const r = await fetch("/api/orders", {method:"PUT", headers:authHeaders(),
       body: JSON.stringify({orders})});
+    if (r.status === 401) { sessionExpired(); renderOrders(); return; }
     if (!r.ok) throw new Error(r.status);
     $("#orders-feedback").textContent = "Pedidos salvos no servidor.";
   } catch(e) {
@@ -476,6 +600,7 @@ bindSearch("#orders-search", v => { ordersSearch = v; ordersPage = 1; renderOrde
 async function loadJobs(){
   try {
     const r = await fetch("/api/jobs", {headers: authHeaders()});
+    if (r.status === 401) { sessionExpired(); jobs = []; renderJobs(); return; }
     if (!r.ok) throw new Error(r.status);
     jobs = (await r.json()).jobs || [];
   } catch(e) {
@@ -488,6 +613,7 @@ async function persistJobs(){
   try {
     const r = await fetch("/api/jobs", {method:"PUT", headers:authHeaders(),
       body: JSON.stringify({jobs})});
+    if (r.status === 401) { sessionExpired(); renderJobs(); return; }
     if (!r.ok) throw new Error(r.status);
     $("#jobs-feedback").textContent = "Trabalhos salvos no servidor.";
   } catch(e) {

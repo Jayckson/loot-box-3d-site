@@ -17,7 +17,10 @@ Feito em HTML/CSS/JS puro (sem build), pronto para **Cloudflare Pages**.
 | `assets/app.js` | Catálogo público (lê da API, cai para `data/products.json`, depois para o seed embutido) |
 | `assets/admin.js` | Lógica do admin (servidor ou modo local) |
 | `data/products.json` | Catálogo inicial (seed) |
-| `functions/api/products.js` | API do Cloudflare Pages (Functions + KV) |
+| `functions/api/products.js` | API do catálogo (Worker + KV) |
+| `functions/api/orders.js` | API de pedidos + aviso por e-mail |
+| `functions/api/jobs.js` | API do controle de impressões |
+| `functions/api/auth.js` | Login do admin por e-mail + código (sessão em cookie) |
 | `wrangler.toml` | Configuração do Pages (sem segredos) |
 
 ## Rodar localmente
@@ -52,7 +55,7 @@ só existe no Cloudflare Pages. Para testar a API localmente:
    domínio próprio pode ser ligado depois em **Custom domains**.
 5. A cada `git push` na branch `main`, o Pages publica automaticamente.
 
-### Ativar a área administrativa no servidor (KV + senha)
+### Ativar a área administrativa no servidor (KV + login)
 
 Sem isso o site funciona normalmente com o catálogo de `data/products.json`
 e o admin em modo local. Para o admin salvar de verdade (valendo para todos
@@ -65,14 +68,35 @@ os visitantes):
    - **Variable name:** `LOOTBOX_KV`
    - **KV namespace:** o que você acabou de criar
 3. Em **Settings → Variables and secrets** do projeto, adicione:
-   - **Nome:** `ADMIN_PASSWORD`
-   - **Valor:** uma senha forte, só sua (tipo *Secret*). **Nunca** coloque
-     essa senha no código ou neste README.
+   - `ADMIN_EMAILS` = e-mails autorizados a entrar no admin, separados
+     por vírgula (tipo *Secret*). Se ela não existir, o login usa os
+     e-mails de `NOTIFY_EMAILS`.
+   - `BREVO_API_KEY` + `NOTIFY_FROM` = provedor que envia o código de
+     acesso (mesma configuração do aviso de pedidos, abaixo).
+   - `ADMIN_PASSWORD` = senha forte de **emergência** (tipo *Secret*),
+     plano B se o login por e-mail falhar. **Nunca** coloque senhas,
+     chaves ou e-mails no código ou neste README.
 4. Faça um novo deploy (**Deployments → Retry deployment** ou um push
-   qualquer) para o binding e a variável entrarem em vigor.
-5. Abra `https://SEU-SITE.pages.dev/admin.html`, digite a senha, cadastre
-   os itens e salve. Na primeira gravação o catálogo passa a vir do KV;
-   para voltar ao seed, basta apagar a chave `products` do namespace.
+   qualquer) para o binding e as variáveis entrarem em vigor.
+5. Abra `https://SEU-SITE/admin.html`, entre com seu e-mail e o código
+   recebido, cadastre os itens e salve. Na primeira gravação o catálogo
+   passa a vir do KV; para voltar ao seed, basta apagar a chave
+   `products` do namespace.
+
+### Login do admin (e-mail + código)
+
+- Na tela do admin, informe seu e-mail: o sistema envia um **código de
+  6 dígitos** (válido por **10 minutos**, máx. 5 tentativas) para os
+  e-mails autorizados em `ADMIN_EMAILS` (ou `NOTIFY_EMAILS`).
+- A resposta é sempre genérica — quem não tem acesso não descobre quais
+  e-mails estão autorizados. Há limite de envios (cooldown de 60s e
+  teto por hora, por e-mail e por IP).
+- Ao confirmar o código, a **sessão fica ativa por 7 dias** neste
+  aparelho (cookie `HttpOnly`/`Secure`; no servidor fica só o hash do
+  token). O botão **Sair** invalida a sessão no servidor na hora.
+- **Acesso de emergência:** em "Entrar com a senha de emergência", a
+  senha antiga (`ADMIN_PASSWORD`) continua funcionando — use só se o
+  e-mail não chegar ou o provedor estiver fora do ar.
 
 ## Como usar o admin
 
@@ -114,7 +138,7 @@ observação; o pedido é gravado no KV (chave `orders`) e aparece na aba
 **Pedidos** do admin, onde dá para filtrar por status, chamar no WhatsApp,
 mudar o status, excluir ou **virar trabalho de impressão** (o pedido passa
 automaticamente para “aprovado”). A lista de pedidos nunca é
-pública: só o admin (senha) lê.
+pública: só o admin logado lê.
 
 **Busca e paginação:** catálogo público com 8 cards por página; no
 admin, Catálogo, Pedidos e Impressões têm campo de busca (insensível a
@@ -152,7 +176,7 @@ status (orçamento → fila → imprimindo → pronto → entregue), prazo e lin
 de cobrança, com resumo (a receber, recebido, em produção, prontos),
 botão **Cobrar** no WhatsApp (mensagem padrão Loot Box 3D com link do
 Nubank), copiar cobrança e marcar pago. Os dados ficam no KV (chave
-`jobs`), protegidos pela senha do admin.
+`jobs`), protegidos pelo login do admin.
 
 **Migração dos trabalhos antigos:** na aba Impressões, use
 *Importar JSON* (arquivo) ou cole o JSON de migração no campo próprio.
