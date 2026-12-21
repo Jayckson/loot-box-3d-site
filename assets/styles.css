@@ -146,3 +146,14 @@ th,td{text-align:left;padding:.6rem .5rem;border-bottom:1px solid rgba(255,255,2
 .status-pill{display:inline-block;padding:.15rem .6rem;border-radius:999px;background:rgba(6,182,212,.22);font-weight:800;font-size:.85rem}
 select.status-select{padding:.45rem .6rem;border-radius:10px;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font-family:inherit}
 select.status-select option{color:#0F172A}
+
+/* Paginação (catálogo 8/página; pedidos e trabalhos 20/página) */
+.pagination{display:flex;gap:.8rem;align-items:center;justify-content:center;flex-wrap:wrap;margin:1.4rem 0 .4rem}
+.pagination[hidden]{display:none}
+.pagination .page-btn{padding:.55rem 1.15rem;border-radius:999px;border:2px solid var(--ciano);
+  background:rgba(6,182,212,.16);color:#fff;font-weight:900;cursor:pointer;font-family:inherit;font-size:.95rem}
+.pagination .page-btn:hover:not(:disabled){background:var(--roxo);border-color:var(--roxo)}
+.pagination .page-btn:disabled{opacity:.38;cursor:not-allowed}
+.pagination .page-btn:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
+.pagination .page-info{color:var(--muted);font-weight:800;font-size:.94rem}
+.pagination .page-info strong{color:var(--amarelo)}

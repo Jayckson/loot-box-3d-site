@@ -225,6 +225,32 @@ $("#logout").onclick = () => {
 // ================= Pedidos + Controle de Impressões =================
 let orders = [], jobs = [];
 let ordersFilter = "", jobsFilter = "";
+const ADMIN_PAGE_SIZE = 20; // pedidos e trabalhos por página
+let ordersPage = 1, jobsPage = 1;
+
+// Fatia a lista visível mantendo o índice original de cada item
+// (as ações usam data-attributes com esse índice) e recua a página
+// se ela ficar vazia após excluir/filtrar.
+function paginate(visible, page){
+  const totalPages = Math.max(1, Math.ceil(visible.length / ADMIN_PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), totalPages);
+  const start = (current - 1) * ADMIN_PAGE_SIZE;
+  return {items: visible.slice(start, start + ADMIN_PAGE_SIZE),
+          page: current, totalPages, total: visible.length};
+}
+function renderPagination(navId, pg, label, onPage){
+  const nav = $(navId);
+  nav.hidden = pg.totalPages <= 1;
+  if (nav.hidden) { nav.innerHTML = ""; return; }
+  nav.innerHTML =
+    `<button type="button" class="page-btn" data-page="prev" ${pg.page<=1?"disabled":""}
+       aria-label="Página anterior ${label}">← Anterior</button>
+     <span class="page-info" role="status">Página <strong>${pg.page}</strong> de ${pg.totalPages} · ${pg.total} ${pg.total===1?"item":"itens"}</span>
+     <button type="button" class="page-btn" data-page="next" ${pg.page>=pg.totalPages?"disabled":""}
+       aria-label="Próxima página ${label}">Próxima →</button>`;
+  nav.querySelectorAll("[data-page]").forEach(b => b.onclick = () =>
+    onPage(pg.page + (b.dataset.page === "next" ? 1 : -1)));
+}
 const authHeaders = () => ({"content-type":"application/json",
   "x-admin-password": passwordInput.value});
 const waDigits = raw => {
@@ -276,7 +302,11 @@ function renderOrders(){
   const visibleOrders = orders.map((o,i) => ({o,i}))
     .filter(({o}) => !ordersFilter || o.status === ordersFilter);
   $("#orders-empty").hidden = visibleOrders.length > 0;
-  $("#orders-rows").innerHTML = visibleOrders.map(({o,i}) => {
+  const ordersPg = paginate(visibleOrders, ordersPage);
+  ordersPage = ordersPg.page;
+  renderPagination("#orders-pagination", ordersPg, "dos pedidos",
+    p => { ordersPage = p; renderOrders(); });
+  $("#orders-rows").innerHTML = ordersPg.items.map(({o,i}) => {
     const wa = waDigits(o.whatsapp);
     const msg = encodeURIComponent(
       `Oi, ${o.name}! Aqui é da Loot Box 3D 🎮 Recebemos seu pedido pelo site: ` +
@@ -318,6 +348,7 @@ function renderOrders(){
       createdAt: new Date().toISOString()
     });
     o.status = "aprovado";
+    jobsPage = 1; jobsFilter = ""; $("#jobs-filter").value = "";
     await persistJobs(); await persistOrders();
     showTab("impressoes");
     $("#jobs-feedback").textContent =
@@ -326,7 +357,7 @@ function renderOrders(){
   });
 }
 $("#orders-reload").onclick = loadOrders;
-$("#orders-filter").onchange = e => { ordersFilter = e.target.value; renderOrders(); };
+$("#orders-filter").onchange = e => { ordersFilter = e.target.value; ordersPage = 1; renderOrders(); };
 
 // ---- Impressões (controle migrado) ----
 async function loadJobs(){
@@ -375,7 +406,11 @@ function renderJobs(){
   $("#jobs-count").textContent = jobsFilter
     ? `${visibleJobs.length} de ${jobs.length}` : jobs.length;
   $("#jobs-empty").hidden = visibleJobs.length > 0;
-  $("#jobs-rows").innerHTML = visibleJobs.map(({j,i}) => {
+  const jobsPg = paginate(visibleJobs, jobsPage);
+  jobsPage = jobsPg.page;
+  renderPagination("#jobs-pagination", jobsPg, "dos trabalhos",
+    p => { jobsPage = p; renderJobs(); });
+  $("#jobs-rows").innerHTML = jobsPg.items.map(({j,i}) => {
     const falta = Math.max(0,(j.valorTotalCents||0)-(j.valorPagoCents||0)) / 100;
     const wa = waDigits(j.telefone);
     const cobrar = wa && falta > 0
@@ -473,12 +508,12 @@ $("#job-form").addEventListener("submit", async e => {
   };
   const idx = jobs.findIndex(j => j.id === job.id);
   if (idx >= 0) { job.createdAt = jobs[idx].createdAt; jobs[idx] = job; }
-  else jobs.unshift(job);
+  else { jobs.unshift(job); jobsPage = 1; jobsFilter = ""; $("#jobs-filter").value = ""; }
   resetJobForm();
   await persistJobs();
 });
 $("#jobs-reload").onclick = loadJobs;
-$("#jobs-filter").onchange = e => { jobsFilter = e.target.value; renderJobs(); };
+$("#jobs-filter").onchange = e => { jobsFilter = e.target.value; jobsPage = 1; renderJobs(); };
 $("#jobs-export").onclick = () => {
   const blob = new Blob([JSON.stringify(jobs, null, 2)], {type:"application/json"});
   const a = document.createElement("a");

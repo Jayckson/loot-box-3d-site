@@ -15,6 +15,8 @@ const SEED = [
 const INSTAGRAM = "https://www.instagram.com/lootbox3d_/";
 // CONFIGURÁVEL: quando houver WhatsApp comercial oficial, troque INSTAGRAM pelo link wa.me do negócio.
 let products = SEED, activeCategory = "Todas", query = "";
+const PAGE_SIZE = 8; // cards de produtos por página
+let catalogPage = 1;
 const visibleProducts = () => products.filter(p => p.active !== false);
 
 const $ = s => document.querySelector(s);
@@ -41,7 +43,7 @@ function renderFilters(){
   $("#filters").innerHTML = cats.map(c =>
     `<button type="button" class="chip ${c===activeCategory?"active":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
   document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
-    activeCategory = b.dataset.cat; renderFilters(); renderGrid();
+    activeCategory = b.dataset.cat; catalogPage = 1; renderFilters(); renderGrid();
   });
 }
 
@@ -77,14 +79,36 @@ function renderGrid(){
     (!q || `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(q)));
   // Destaques primeiro, mantendo a ordem cadastrada.
   list.sort((a,b) => (b.featured?1:0) - (a.featured?1:0));
-  $("#grid").innerHTML = list.map(card).join("");
+  // Paginação: 8 cards por página, recuando se a página atual esvaziar.
+  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  catalogPage = Math.min(Math.max(1, catalogPage), totalPages);
+  const start = (catalogPage - 1) * PAGE_SIZE;
+  $("#grid").innerHTML = list.slice(start, start + PAGE_SIZE).map(card).join("");
   $("#empty").hidden = list.length > 0;
   $("#catalog-status").textContent =
     `${list.length} ${list.length===1 ? "item" : "itens"} no catálogo` +
     (activeCategory!=="Todas" ? ` em ${activeCategory}` : "");
+  renderCatalogPagination(list.length, totalPages);
 }
 
-$("#search").addEventListener("input", e => { query = e.target.value; renderGrid(); });
+function renderCatalogPagination(total, totalPages){
+  const nav = $("#catalog-pagination");
+  nav.hidden = totalPages <= 1;
+  if (nav.hidden) { nav.innerHTML = ""; return; }
+  nav.innerHTML =
+    `<button type="button" class="page-btn" data-page="prev" ${catalogPage<=1?"disabled":""}
+       aria-label="Página anterior do catálogo">← Anterior</button>
+     <span class="page-info" role="status">Página <strong>${catalogPage}</strong> de ${totalPages} · ${total} ${total===1?"item":"itens"}</span>
+     <button type="button" class="page-btn" data-page="next" ${catalogPage>=totalPages?"disabled":""}
+       aria-label="Próxima página do catálogo">Próxima →</button>`;
+  nav.querySelectorAll("[data-page]").forEach(b => b.onclick = () => {
+    catalogPage += b.dataset.page === "next" ? 1 : -1;
+    renderGrid();
+    $("#catalogo").scrollIntoView({behavior:"smooth"});
+  });
+}
+
+$("#search").addEventListener("input", e => { query = e.target.value; catalogPage = 1; renderGrid(); });
 loadProducts().then(list => { products = list; renderFilters(); renderGrid(); });
 renderFilters(); renderGrid();
 
