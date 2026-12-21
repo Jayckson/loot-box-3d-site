@@ -4,7 +4,7 @@ Site de divulgação do catálogo de impressões 3D da **Loot Box 3D** (Fortalez
 com área administrativa para cadastrar, editar e excluir itens.
 Feito em HTML/CSS/JS puro (sem build), pronto para **Cloudflare Pages**.
 
-> Sua caixa de tesouros geek em 3D — desbloqueie seu próximo loot!
+> Peças geek colecionáveis e personalizadas impressas em 3D — do digital para a sua prateleira.
 > Instagram: [@lootbox3d_](https://www.instagram.com/lootbox3d_/)
 
 ## Estrutura

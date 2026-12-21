@@ -10,7 +10,7 @@ const SEED = [
   {id:"miniatura-rpg",name:"Miniatura de RPG / Colecionável",category:"Miniaturas & Colecionáveis",price:40,priceFrom:true,description:"Miniaturas para mesa de RPG e coleção, com acabamento manual e opção de pintura.",image:"",featured:false,color:"#7C3AED"},
   {id:"action-figure",name:"Action Figure Sob Encomenda",category:"Action Figures",price:80,priceFrom:true,description:"Seu herói ou vilão favorito em figura colecionável, feita sob demanda no tamanho que você escolher.",image:"",featured:false,color:"#DB2777"},
   {id:"organizador-tematico",name:"Organizador Temático",category:"Organizadores Temáticos",price:50,priceFrom:true,description:"Suportes e organizadores com a cara do seu setup: controles, fones, cartas e muito mais.",image:"",featured:false,color:"#0891B2"},
-  {id:"loot-box-surpresa",name:"Loot Box Surpresa",category:"Loot Box Surpresa",price:60,priceFrom:true,description:"Uma caixa de tesouros geek surpresa, montada no seu tema favorito. Cada peça, um loot desbloqueado!",image:"",featured:true,color:"#7C3AED"}
+  {id:"kit-surpresa",name:"Kit Surpresa",category:"Kit Surpresa",price:60,priceFrom:true,description:"Um kit surpresa de peças geek, montado no seu tema favorito.",image:"",featured:true,color:"#7C3AED"}
 ];
 const INSTAGRAM = "https://www.instagram.com/lootbox3d_/";
 // CONFIGURÁVEL: quando houver WhatsApp comercial oficial, troque INSTAGRAM pelo link wa.me do negócio.
@@ -46,8 +46,13 @@ function renderFilters(){
 
 function card(p){
   const color = /^#[0-9a-f]{6}$/i.test(p.color||"") ? p.color : "#7C3AED";
+  const priceLabel = (p.priceFrom && p.price!=null ? "a partir de " : "") + money(p.price);
   const media = p.image
-    ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`
+    ? `<button type="button" class="card-media-btn" data-lightbox data-src="${esc(p.image)}"
+         data-name="${esc(p.name)}" data-price="${esc(priceLabel)}"
+         aria-label="Ampliar imagem de ${esc(p.name)}">
+         <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">
+       </button>`
     : `<span class="initial" aria-hidden="true">${esc((p.name||"?").trim()[0])}</span>`;
   return `<article class="card">
     <div class="card-media" style="background:linear-gradient(135deg,${color},#0F172A 130%)">
@@ -80,3 +85,33 @@ function renderGrid(){
 $("#search").addEventListener("input", e => { query = e.target.value; renderGrid(); });
 loadProducts().then(list => { products = list; renderFilters(); renderGrid(); });
 renderFilters(); renderGrid();
+
+// Lightbox: clique na foto do card amplia; fecha no X, fora da imagem ou com Esc.
+const lightbox = $("#lightbox");
+let lastFocused = null;
+function openLightbox(btn){
+  lastFocused = btn;
+  const img = $("#lightbox-img");
+  img.src = btn.dataset.src;
+  img.alt = btn.dataset.name || "";
+  $("#lightbox-title").textContent = btn.dataset.name || "";
+  $("#lightbox-price").textContent = btn.dataset.price || "";
+  lightbox.hidden = false;
+  document.body.classList.add("no-scroll");
+  $("#lightbox-close").focus();
+}
+function closeLightbox(){
+  lightbox.hidden = true;
+  $("#lightbox-img").removeAttribute("src");
+  document.body.classList.remove("no-scroll");
+  if (lastFocused) lastFocused.focus();
+}
+$("#grid").addEventListener("click", e => {
+  const btn = e.target.closest("[data-lightbox]");
+  if (btn) openLightbox(btn);
+});
+$("#lightbox-close").addEventListener("click", closeLightbox);
+lightbox.addEventListener("click", e => { if (e.target === lightbox) closeLightbox(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !lightbox.hidden) closeLightbox();
+});
