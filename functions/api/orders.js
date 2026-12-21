@@ -150,7 +150,7 @@ export function orderEmailContent(order, origin) {
         <td align="center" bgcolor="#7C3AED" style="background-color:#7C3AED;background-image:linear-gradient(135deg,#7C3AED,#06B6D4);padding:28px 24px 22px">
           <table role="presentation" cellpadding="0" cellspacing="0"><tr>
             <td align="center" bgcolor="#F8FAFC" style="background-color:#F8FAFC;border-radius:14px;padding:10px 18px">
-              <img src="${escHtml(origin)}/assets/logo.svg" width="150" alt="Loot Box 3D" style="display:block;width:150px;max-width:100%;height:auto;color:#0F172A;font-size:22px;font-weight:bold">
+              <img src="${escHtml(origin)}/assets/logo-email.svg" width="150" alt="Loot Box 3D" style="display:block;width:150px;max-width:100%;height:auto;color:#0F172A;font-size:22px;font-weight:bold">
             </td>
           </tr></table>
           <h1 style="margin:18px 0 4px;color:#FFFFFF;font-size:26px;line-height:1.2">Novo pedido Loot Box 3D 🎮</h1>
