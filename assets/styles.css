@@ -179,3 +179,5 @@ select.status-select option{color:#0F172A}
 .admin-search .search-clear{white-space:nowrap}
 .admin-search .search-clear[hidden]{display:none}
 .admin-search .search-clear:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
+
+.card-insta[hidden]{display:none}
