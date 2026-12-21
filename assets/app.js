@@ -54,6 +54,7 @@ function card(p){
     ? `<button type="button" class="card-media-btn" data-lightbox data-src="${esc(p.image)}"
          data-name="${esc(p.name)}" data-price="${esc(priceLabel)}"
          data-description="${esc(encodeURIComponent(p.description || ""))}"
+         data-instagram="${/^https:\/\/(www\.)?instagram\.com\//.test(p.instagramUrl||"") ? esc(p.instagramUrl) : ""}"
          aria-label="Ampliar imagem de ${esc(p.name)}">
          <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">
        </button>`
@@ -129,6 +130,14 @@ function openLightbox(btn){
   const descriptionEl = $("#lightbox-description");
   descriptionEl.textContent = description;
   descriptionEl.hidden = !description;
+  const instaEl = $("#lightbox-insta");
+  if (/^https:\/\/(www\.)?instagram\.com\//.test(btn.dataset.instagram || "")) {
+    instaEl.href = btn.dataset.instagram;
+    instaEl.hidden = false;
+  } else {
+    instaEl.removeAttribute("href");
+    instaEl.hidden = true;
+  }
   lightbox.hidden = false;
   document.body.classList.add("no-scroll");
   $("#lightbox-close").focus();
@@ -138,6 +147,8 @@ function closeLightbox(){
   $("#lightbox-img").removeAttribute("src");
   $("#lightbox-description").textContent = "";
   $("#lightbox-description").hidden = true;
+  $("#lightbox-insta").removeAttribute("href");
+  $("#lightbox-insta").hidden = true;
   document.body.classList.remove("no-scroll");
   if (lastFocused) lastFocused.focus();
 }
