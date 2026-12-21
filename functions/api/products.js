@@ -52,7 +52,8 @@ function sanitize(p) {
     category: str(p.category, 80).trim() || "Colecionáveis",
     price,
     priceFrom: !!p.priceFrom,
-    description: str(p.description, 600),
+    description: typeof p.description === "string"
+      ? p.description.replace(/\r\n?/g, "\n").slice(0, 600) : "",
     image: /^https?:\/\//.test(p.image || "") ? str(p.image, 500) : "",
     featured: !!p.featured,
     active: p.active !== false,

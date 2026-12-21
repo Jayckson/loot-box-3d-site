@@ -204,7 +204,7 @@ $("#form").addEventListener("submit", async e => {
     category: $("#f-category").value.trim(),
     price: priceRaw === "" ? null : Number(priceRaw),
     priceFrom: $("#f-pricefrom").checked,
-    description: $("#f-description").value.trim(),
+    description: $("#f-description").value.replace(/\r\n?/g, "\n"),
     image: $("#f-image").value.trim(),
     instagramUrl: $("#f-instagram").value.trim(),
     active: $("#f-active").checked,

@@ -53,6 +53,7 @@ function card(p){
   const media = p.image
     ? `<button type="button" class="card-media-btn" data-lightbox data-src="${esc(p.image)}"
          data-name="${esc(p.name)}" data-price="${esc(priceLabel)}"
+         data-description="${esc(encodeURIComponent(p.description || ""))}"
          aria-label="Ampliar imagem de ${esc(p.name)}">
          <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">
        </button>`
@@ -64,7 +65,7 @@ function card(p){
     <div class="card-body">
       <span class="card-cat">${esc(p.category)}</span>
       <h3>${esc(p.name)}</h3>
-      <p>${esc(p.description)}</p>
+      <p class="product-description">${esc(p.description)}</p>
       <div class="price">${p.priceFrom && p.price!=null ? "<small>a partir de</small> " : ""}${money(p.price)}</div>
       ${/^https:\/\/(www\.)?instagram\.com\//.test(p.instagramUrl||"") ? `<a class="card-insta" href="${esc(p.instagramUrl)}" target="_blank" rel="noopener">📷 Ver no Instagram</a>` : ""}
       <button type="button" class="btn" data-order="${esc(p.name)}">Solicitar pedido</button>
@@ -122,6 +123,12 @@ function openLightbox(btn){
   img.alt = btn.dataset.name || "";
   $("#lightbox-title").textContent = btn.dataset.name || "";
   $("#lightbox-price").textContent = btn.dataset.price || "";
+  let description = "";
+  try { description = decodeURIComponent(btn.dataset.description || ""); }
+  catch(e) { description = btn.dataset.description || ""; }
+  const descriptionEl = $("#lightbox-description");
+  descriptionEl.textContent = description;
+  descriptionEl.hidden = !description;
   lightbox.hidden = false;
   document.body.classList.add("no-scroll");
   $("#lightbox-close").focus();
@@ -129,6 +136,8 @@ function openLightbox(btn){
 function closeLightbox(){
   lightbox.hidden = true;
   $("#lightbox-img").removeAttribute("src");
+  $("#lightbox-description").textContent = "";
+  $("#lightbox-description").hidden = true;
   document.body.classList.remove("no-scroll");
   if (lastFocused) lastFocused.focus();
 }

@@ -67,9 +67,11 @@ body.no-scroll{overflow:hidden}
 .lightbox{position:fixed;inset:0;z-index:50;background:rgba(2,6,23,.92);display:grid;place-items:center;padding:1.2rem}
 .lightbox[hidden]{display:none}
 .lightbox-figure{margin:0;max-width:min(920px,94vw);text-align:center}
-.lightbox-figure img{max-width:100%;max-height:78vh;width:auto;height:auto;object-fit:contain;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.55);background:#1E293B}
+.lightbox-figure img{max-width:100%;max-height:68vh;width:auto;height:auto;object-fit:contain;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.55);background:#1E293B}
 .lightbox-figure figcaption{display:flex;gap:.8rem;justify-content:center;align-items:baseline;flex-wrap:wrap;margin-top:1rem;font-family:Fredoka,sans-serif;font-size:1.25rem}
 .lightbox-figure figcaption span{color:var(--amarelo)}
+.product-description{white-space:pre-line;overflow-wrap:anywhere}
+.lightbox-description{color:var(--muted);max-width:760px;max-height:18vh;overflow:auto;margin:.75rem auto 0;line-height:1.5}
 .lightbox-close{position:absolute;top:1rem;right:1rem;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(15,23,42,.85);color:#fff;font-size:1.8rem;line-height:1;cursor:pointer}
 .lightbox-close:hover,.lightbox-close:focus-visible{border-color:var(--amarelo);color:var(--amarelo)}
 .card-media .initial{font-family:Fredoka,sans-serif;font-size:4.5rem;font-weight:700;color:rgba(255,255,255,.92);text-shadow:0 6px 20px rgba(0,0,0,.35)}
