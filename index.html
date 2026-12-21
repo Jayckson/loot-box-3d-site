@@ -36,7 +36,7 @@
       <p class="lead">Colecionáveis e peças personalizadas com acabamento manual e preço acessível — do digital para a sua prateleira.</p>
       <div class="hero-actions">
         <a class="btn btn-cta" href="#catalogo">Ver o catálogo</a>
-        <a class="btn btn-ghost" href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">Encomendar no Instagram</a>
+        <button type="button" class="btn btn-ghost" data-order="Peça personalizada">Solicitar peça personalizada</button>
       </div>
       <ul class="hero-badges">
         <li>Feito sob demanda</li><li>Acabamento manual</li><li>Personalizado pra você</li>
@@ -54,7 +54,7 @@
   <section id="catalogo" class="section">
     <div class="section-head">
       <h2>Catálogo de peças</h2>
-      <p>Busque, filtre por categoria e encomende pelo Instagram. Preços “a partir de” variam com tamanho, cores e personalização.</p>
+      <p>Busque, filtre por categoria e solicite seu pedido — a gente chama você no WhatsApp para combinar pagamento e entrega. Preços “a partir de” variam com tamanho, cores e personalização.</p>
     </div>
     <div class="toolbar">
       <label class="search">
@@ -65,7 +65,7 @@
     </div>
     <p id="catalog-status" class="status" role="status"></p>
     <div id="grid" class="grid"></div>
-    <p id="empty" class="empty" hidden>Nenhuma peça encontrada com esse filtro. Tenta outra busca — ou pede uma peça personalizada no Instagram!</p>
+    <p id="empty" class="empty" hidden>Nenhuma peça encontrada com esse filtro. Tenta outra busca — ou solicita uma peça personalizada!</p>
   </section>
 
   <section id="sobre" class="section split">
@@ -86,7 +86,7 @@
   <section id="como-funciona" class="section">
     <div class="section-head"><h2>Como funciona</h2><p>Do pedido à prateleira, em cinco passos.</p></div>
     <ol class="steps">
-      <li><strong>Pedido</strong><span>Você chama no Instagram, conta a ideia e recebe o orçamento.</span></li>
+      <li><strong>Pedido</strong><span>Você solicita pelo site deixando seu WhatsApp e a gente chama você para combinar.</span></li>
       <li><strong>Modelagem</strong><span>Preparamos o modelo 3D no tamanho e nas cores combinadas.</span></li>
       <li><strong>Impressão</strong><span>A peça nasce camada por camada na impressora.</span></li>
       <li><strong>Acabamento</strong><span>Limpeza, montagem e pintura manual quando o projeto pede.</span></li>
@@ -96,9 +96,9 @@
 
   <section class="section contact">
     <h2>Pronto para encomendar a sua peça?</h2>
-    <p>Chama a gente no Instagram, manda a referência da peça que você sonha e a gente orça sem compromisso.</p>
-    <!-- CONFIGURÁVEL: troque o link abaixo pelo WhatsApp comercial quando houver um número oficial do negócio. Não use número pessoal. -->
-    <a class="btn btn-cta" href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">Falar com a @lootbox3d_</a>
+    <p>Conta pra gente a peça que você sonha: deixe seu WhatsApp no pedido e a gente chama você para combinar pagamento e entrega, sem compromisso.</p>
+    <button type="button" class="btn btn-cta" data-order="Peça personalizada">Solicitar pedido</button>
+    <a class="btn btn-ghost" href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">Ver o @lootbox3d_</a>
   </section>
 </main>
 
@@ -115,6 +115,36 @@
       <span id="lightbox-price"></span>
     </figcaption>
   </figure>
+</div>
+
+<div id="order-modal" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="order-title" hidden>
+  <div class="order-box panel">
+    <button type="button" class="lightbox-close" id="order-close" aria-label="Fechar pedido">×</button>
+    <h2 id="order-title">Solicitar pedido</h2>
+    <p class="muted">Deixe seu contato: a gente chama você no WhatsApp para combinar pagamento e entrega.</p>
+    <form id="order-form" novalidate>
+      <div class="field"><label for="o-name">Seu nome *</label>
+        <input id="o-name" autocomplete="name" required maxlength="120" placeholder="Como podemos te chamar?"></div>
+      <div class="field"><label for="o-whats">Seu WhatsApp (com DDD) *</label>
+        <input id="o-whats" inputmode="tel" autocomplete="tel" required placeholder="(85) 99999-9999"></div>
+      <div class="form-grid">
+        <div class="field"><label for="o-product">Produto *</label>
+          <select id="o-product" required></select></div>
+        <div class="field"><label for="o-qty">Quantidade</label>
+          <input id="o-qty" type="number" min="1" max="999" value="1"></div>
+      </div>
+      <div class="field"><label for="o-notes">Observação (cores, tamanho, referência…)</label>
+        <textarea id="o-notes" rows="3" maxlength="1000"></textarea></div>
+      <input id="o-website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+      <p id="order-feedback" role="status"></p>
+      <button type="submit" class="btn btn-cta" id="order-submit" style="width:100%">Enviar pedido</button>
+    </form>
+    <div id="order-success" hidden>
+      <p style="font-size:1.1rem">Pedido recebido! 🎮</p>
+      <p class="muted">Obrigado! A gente chama você no WhatsApp informado para combinar pagamento e entrega.</p>
+      <button type="button" class="btn btn-cta" id="order-done" style="width:100%">Fechar</button>
+    </div>
+  </div>
 </div>
 <script src="assets/app.js"></script>
 </body>

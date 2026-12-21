@@ -97,3 +97,48 @@ os visitantes):
 - **Categorias e preços de referência:** Chaveiros Geek R$ 15–25 ·
   Miniaturas & Colecionáveis R$ 40–90 · Action Figures R$ 80–180 ·
   Organizadores Temáticos R$ 50–120 · Loot Box Surpresa R$ 60–100.
+
+## Pedidos pelo site + notificação por e-mail
+
+Cada card do catálogo tem **Solicitar pedido** (e há botões para peça
+personalizada). O cliente deixa nome, WhatsApp, produto, quantidade e
+observação; o pedido é gravado no KV (chave `orders`) e aparece na aba
+**Pedidos** do admin, onde dá para chamar no WhatsApp, mudar o status,
+excluir ou **virar trabalho de impressão**. A lista de pedidos nunca é
+pública: só o admin (senha) lê.
+
+### Ativar o aviso por e-mail (Jayckson + Elba)
+
+Sem provedor configurado, o pedido é salvo normalmente e fica só no admin.
+Para receber e-mail a cada pedido novo, o caminho gratuito recomendado é a
+**Brevo** (plano gratuito, não exige domínio próprio):
+
+1. Crie uma conta gratuita em https://www.brevo.com e confirme o e-mail.
+2. Em **Senders & IP**, adicione e verifique o e-mail remetente
+   (o mesmo que vai em `NOTIFY_FROM`).
+3. Em **SMTP & API → API Keys**, gere uma chave.
+4. No painel da Cloudflare (**Workers & Pages → loot-box-3d-site →
+   Settings → Variables and secrets**), adicione:
+   - `NOTIFY_EMAILS` = e-mails que recebem o aviso, separados por vírgula
+   - `NOTIFY_FROM` = e-mail remetente verificado na Brevo
+   - `BREVO_API_KEY` = a chave gerada (tipo *Secret*)
+5. Faça um novo deploy e envie um pedido de teste pelo site.
+
+Alternativa: **Resend** (`RESEND_API_KEY`, opcionalmente `NOTIFY_FROM` com
+domínio verificado; sem domínio, o remetente de teste só entrega para o
+e-mail dono da conta Resend).
+
+## Controle de impressões no admin
+
+A aba **Impressões** do admin substitui o app antigo de controle:
+cliente, WhatsApp, produto, quantidade, material, cor, valor total/pago,
+status (orçamento → fila → imprimindo → pronto → entregue), prazo e link
+de cobrança, com resumo (a receber, recebido, em produção, prontos),
+botão **Cobrar** no WhatsApp (mensagem padrão Loot Box 3D com link do
+Nubank), copiar cobrança e marcar pago. Os dados ficam no KV (chave
+`jobs`), protegidos pela senha do admin.
+
+**Migração dos trabalhos antigos:** na aba Impressões, use
+*Importar JSON* (arquivo) ou cole o JSON de migração no campo próprio.
+Os telefones dos clientes não ficam neste repositório (ele é público);
+o JSON de migração é entregue separadamente ao dono.

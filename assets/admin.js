@@ -179,6 +179,8 @@ async function enterAdmin() {
   $("#login-panel").hidden = true;
   $("#admin-area").hidden = false;
   await load();
+  loadOrders();
+  loadJobs();
 }
 $("#login-form").addEventListener("submit", async e => {
   e.preventDefault();
@@ -210,3 +212,285 @@ $("#logout").onclick = () => {
     try { if (await tryLogin(saved)) await enterAdmin(); } catch(e) {}
   }
 })();
+
+// ================= Pedidos + Controle de Impressões =================
+let orders = [], jobs = [];
+const authHeaders = () => ({"content-type":"application/json",
+  "x-admin-password": passwordInput.value});
+const waDigits = raw => {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.length === 11) d = "55" + d;
+  return d.length >= 12 ? d : "";
+};
+const fmtDate = iso => iso ? new Date(iso).toLocaleString("pt-BR",
+  {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "";
+
+// Abas
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
+  ["catalogo","pedidos","impressoes"].forEach(name =>
+    $("#tab-" + name).hidden = name !== t.dataset.tab);
+});
+function showTab(name){
+  document.querySelector(`.tab[data-tab="${name}"]`)?.click();
+}
+
+// ---- Pedidos ----
+async function loadOrders(){
+  try {
+    const r = await fetch("/api/orders", {headers: authHeaders()});
+    if (!r.ok) throw new Error(r.status);
+    orders = (await r.json()).orders || [];
+  } catch(e) {
+    $("#orders-feedback").textContent = "Não consegui carregar os pedidos do servidor.";
+    orders = [];
+  }
+  renderOrders();
+}
+async function persistOrders(){
+  try {
+    const r = await fetch("/api/orders", {method:"PUT", headers:authHeaders(),
+      body: JSON.stringify({orders})});
+    if (!r.ok) throw new Error(r.status);
+    $("#orders-feedback").textContent = "Pedidos salvos no servidor.";
+  } catch(e) {
+    $("#orders-feedback").textContent = "Não consegui salvar os pedidos. Tente de novo.";
+  }
+  renderOrders();
+}
+const ORDER_STATUS = ["novo","em conversa","aprovado","recusado","concluído"];
+function renderOrders(){
+  const novos = orders.filter(o => o.status === "novo").length;
+  const badge = $("#orders-count");
+  badge.hidden = !novos; badge.textContent = novos;
+  $("#orders-empty").hidden = orders.length > 0;
+  $("#orders-rows").innerHTML = orders.map((o,i) => {
+    const wa = waDigits(o.whatsapp);
+    const msg = encodeURIComponent(
+      `Oi, ${o.name}! Aqui é da Loot Box 3D 🎮 Recebemos seu pedido pelo site: ` +
+      `${o.quantity}x ${o.product}. Vamos combinar pagamento e entrega?`);
+    return `<tr>
+      <td><strong>${esc(o.product)}</strong> × ${o.quantity}<br>
+        <span class="muted">${fmtDate(o.createdAt)}</span>
+        ${o.notes ? `<br><span class="muted">${esc(o.notes)}</span>` : ""}</td>
+      <td><strong>${esc(o.name)}</strong><br><span class="muted">${esc(o.whatsapp)}</span></td>
+      <td><select class="status-select" data-order-status="${i}" aria-label="Status do pedido">
+        ${ORDER_STATUS.map(s => `<option ${s===o.status?"selected":""}>${s}</option>`).join("")}
+      </select></td>
+      <td><div class="row-actions">
+        ${wa ? `<a class="btn btn-cta btn-small" target="_blank" rel="noopener"
+          href="https://wa.me/${wa}?text=${msg}">WhatsApp</a>` : ""}
+        <button type="button" class="btn btn-secondary btn-small" data-order-job="${i}">Virar trabalho</button>
+        <button type="button" class="btn btn-danger btn-small" data-order-del="${i}">Excluir</button>
+      </div></td></tr>`;
+  }).join("");
+  document.querySelectorAll("[data-order-status]").forEach(sel =>
+    sel.onchange = async () => {
+      orders[+sel.dataset.orderStatus].status = sel.value;
+      await persistOrders();
+    });
+  document.querySelectorAll("[data-order-del]").forEach(b => b.onclick = async () => {
+    const o = orders[+b.dataset.orderDel];
+    if (!confirm(`Excluir o pedido de ${o.name} (${o.product})?`)) return;
+    orders.splice(+b.dataset.orderDel, 1);
+    await persistOrders();
+  });
+  document.querySelectorAll("[data-order-job]").forEach(b => b.onclick = async () => {
+    const o = orders[+b.dataset.orderJob];
+    jobs.unshift({
+      id: "job-" + Date.now().toString(36),
+      cliente: o.name, telefone: o.whatsapp, produto: o.product,
+      quantidade: o.quantity, material: "", cor: "",
+      valorTotalCents: 0, valorPagoCents: 0, status: "orçamento",
+      prazo: null, linkCobranca: "", observacoes: o.notes || "",
+      createdAt: new Date().toISOString()
+    });
+    if (o.status === "novo") o.status = "em conversa";
+    await persistJobs(); await persistOrders();
+    showTab("impressoes");
+    $("#jobs-feedback").textContent =
+      `Trabalho criado a partir do pedido de ${o.name}. Complete valor, material e prazo.`;
+    editJob(0);
+  });
+}
+$("#orders-reload").onclick = loadOrders;
+
+// ---- Impressões (controle migrado) ----
+async function loadJobs(){
+  try {
+    const r = await fetch("/api/jobs", {headers: authHeaders()});
+    if (!r.ok) throw new Error(r.status);
+    jobs = (await r.json()).jobs || [];
+  } catch(e) {
+    $("#jobs-feedback").textContent = "Não consegui carregar os trabalhos do servidor.";
+    jobs = [];
+  }
+  renderJobs();
+}
+async function persistJobs(){
+  try {
+    const r = await fetch("/api/jobs", {method:"PUT", headers:authHeaders(),
+      body: JSON.stringify({jobs})});
+    if (!r.ok) throw new Error(r.status);
+    $("#jobs-feedback").textContent = "Trabalhos salvos no servidor.";
+  } catch(e) {
+    $("#jobs-feedback").textContent = "Não consegui salvar os trabalhos. Tente de novo.";
+  }
+  renderJobs();
+}
+const JOB_STATUS = ["orçamento","fila","imprimindo","pronto","entregue"];
+function chargeMessage(j){
+  const falta = Math.max(0, (j.valorTotalCents||0) - (j.valorPagoCents||0));
+  const valor = money(falta/100);
+  return "📦 *Loot Box 3D*\n===================\n" +
+    `🎮 *${j.produto}*\n💰 *${valor}*\n===================\n` +
+    (j.linkCobranca ? `🔗 ${j.linkCobranca}` : "");
+}
+function renderJobs(){
+  const aReceber = jobs.reduce((s,j) =>
+    s + Math.max(0,(j.valorTotalCents||0)-(j.valorPagoCents||0)), 0) / 100;
+  const recebido = jobs.reduce((s,j) => s + (j.valorPagoCents||0), 0) / 100;
+  const producao = jobs.filter(j => ["fila","imprimindo"].includes(j.status)).length;
+  const prontos = jobs.filter(j => j.status === "pronto").length;
+  $("#jobs-summary").innerHTML =
+    `<div><span>A receber</span><strong>${money(aReceber)}</strong></div>` +
+    `<div><span>Recebido</span><strong>${money(recebido)}</strong></div>` +
+    `<div><span>Em produção</span><strong>${producao}</strong></div>` +
+    `<div><span>Prontos</span><strong>${prontos}</strong></div>`;
+  $("#jobs-count").textContent = jobs.length;
+  $("#jobs-empty").hidden = jobs.length > 0;
+  $("#jobs-rows").innerHTML = jobs.map((j,i) => {
+    const falta = Math.max(0,(j.valorTotalCents||0)-(j.valorPagoCents||0)) / 100;
+    const wa = waDigits(j.telefone);
+    const cobrar = wa && falta > 0
+      ? `<a class="btn btn-cta btn-small" target="_blank" rel="noopener"
+           href="https://wa.me/${wa}?text=${encodeURIComponent(chargeMessage(j))}">Cobrar</a>` : "";
+    return `<tr>
+      <td><strong>${esc(j.cliente)}</strong><br>${esc(j.produto)} × ${j.quantidade}
+        ${j.material || j.cor ? `<br><span class="muted">${esc([j.material,j.cor].filter(Boolean).join(" · "))}</span>` : ""}
+        ${j.prazo ? `<br><span class="muted">Prazo: ${j.prazo.split("-").reverse().join("/")}</span>` : ""}
+        ${j.observacoes ? `<br><span class="muted">${esc(j.observacoes)}</span>` : ""}</td>
+      <td><select class="status-select" data-job-status="${i}" aria-label="Status do trabalho">
+        ${JOB_STATUS.map(s => `<option ${s===j.status?"selected":""}>${s}</option>`).join("")}
+      </select></td>
+      <td>Total ${money((j.valorTotalCents||0)/100)}<br>
+        <span class="muted">Pago ${money((j.valorPagoCents||0)/100)}</span>
+        ${falta > 0 ? `<br><strong>Falta ${money(falta)}</strong>` : `<br><span class="status-pill">Quitado</span>`}</td>
+      <td><div class="row-actions">
+        ${cobrar}
+        ${falta > 0 ? `<button type="button" class="btn btn-secondary btn-small" data-job-copy="${i}">Copiar cobrança</button>
+        <button type="button" class="btn btn-secondary btn-small" data-job-paid="${i}">Marcar pago</button>` : ""}
+        <button type="button" class="btn btn-secondary btn-small" data-job-edit="${i}">Editar</button>
+        <button type="button" class="btn btn-danger btn-small" data-job-del="${i}">Excluir</button>
+      </div></td></tr>`;
+  }).join("");
+  document.querySelectorAll("[data-job-status]").forEach(sel =>
+    sel.onchange = async () => {
+      jobs[+sel.dataset.jobStatus].status = sel.value;
+      await persistJobs();
+    });
+  document.querySelectorAll("[data-job-edit]").forEach(b =>
+    b.onclick = () => editJob(+b.dataset.jobEdit));
+  document.querySelectorAll("[data-job-del]").forEach(b => b.onclick = async () => {
+    const j = jobs[+b.dataset.jobDel];
+    if (!confirm(`Excluir o trabalho "${j.produto}" de ${j.cliente}?`)) return;
+    jobs.splice(+b.dataset.jobDel, 1);
+    await persistJobs();
+  });
+  document.querySelectorAll("[data-job-paid]").forEach(b => b.onclick = async () => {
+    const j = jobs[+b.dataset.jobPaid];
+    j.valorPagoCents = j.valorTotalCents;
+    await persistJobs();
+  });
+  document.querySelectorAll("[data-job-copy]").forEach(b => b.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(chargeMessage(jobs[+b.dataset.jobCopy]));
+      $("#jobs-feedback").textContent = "Mensagem de cobrança copiada.";
+    } catch(e) {
+      $("#jobs-feedback").textContent = "Não consegui copiar automaticamente.";
+    }
+  });
+}
+function editJob(i){
+  const j = jobs[i]; if (!j) return;
+  $("#j-id").value = j.id || "";
+  $("#j-cliente").value = j.cliente || "";
+  $("#j-telefone").value = j.telefone || "";
+  $("#j-produto").value = j.produto || "";
+  $("#j-quantidade").value = j.quantidade || 1;
+  $("#j-material").value = j.material || "";
+  $("#j-cor").value = j.cor || "";
+  $("#j-total").value = j.valorTotalCents ? (j.valorTotalCents/100).toFixed(2) : "";
+  $("#j-pago").value = j.valorPagoCents ? (j.valorPagoCents/100).toFixed(2) : "";
+  $("#j-status").value = j.status || "orçamento";
+  $("#j-prazo").value = j.prazo || "";
+  $("#j-link").value = j.linkCobranca || "";
+  $("#j-obs").value = j.observacoes || "";
+  $("#job-form-title").textContent = "Editar trabalho: " + j.produto;
+  $("#job-cancel").hidden = false;
+  $("#job-form").scrollIntoView({behavior:"smooth"});
+}
+function resetJobForm(){
+  $("#job-form").reset(); $("#j-id").value = ""; $("#j-quantidade").value = 1;
+  $("#job-form-title").textContent = "Novo trabalho de impressão";
+  $("#job-cancel").hidden = true;
+}
+$("#job-cancel").onclick = resetJobForm;
+$("#job-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const toCents = v => Math.round((Number(String(v).replace(",",".")) || 0) * 100);
+  const job = {
+    id: $("#j-id").value || "job-" + Date.now().toString(36),
+    cliente: $("#j-cliente").value.trim(),
+    telefone: $("#j-telefone").value.trim(),
+    produto: $("#j-produto").value.trim(),
+    quantidade: Number($("#j-quantidade").value) || 1,
+    material: $("#j-material").value.trim(),
+    cor: $("#j-cor").value.trim(),
+    valorTotalCents: toCents($("#j-total").value),
+    valorPagoCents: toCents($("#j-pago").value),
+    status: $("#j-status").value,
+    prazo: $("#j-prazo").value || null,
+    linkCobranca: $("#j-link").value.trim(),
+    observacoes: $("#j-obs").value.trim(),
+    createdAt: new Date().toISOString()
+  };
+  const idx = jobs.findIndex(j => j.id === job.id);
+  if (idx >= 0) { job.createdAt = jobs[idx].createdAt; jobs[idx] = job; }
+  else jobs.unshift(job);
+  resetJobForm();
+  await persistJobs();
+});
+$("#jobs-reload").onclick = loadJobs;
+$("#jobs-export").onclick = () => {
+  const blob = new Blob([JSON.stringify(jobs, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "trabalhos-impressao.json"; a.click();
+  URL.revokeObjectURL(a.href);
+};
+async function importJobsData(data){
+  const list = Array.isArray(data) ? data : data.jobs;
+  if (!Array.isArray(list) || !list.length) throw new Error("formato inválido");
+  // Normaliza registros do app antigo (ids numéricos) e evita duplicar por id.
+  const known = new Set(jobs.map(j => String(j.id)));
+  let added = 0;
+  for (const raw of list) {
+    const job = {...raw, id: "mig-" + String(raw.id ?? Math.random().toString(36).slice(2,9))};
+    if (known.has(job.id) || known.has(String(raw.id))) continue;
+    jobs.push(job); known.add(job.id); added++;
+  }
+  await persistJobs();
+  $("#jobs-feedback").textContent = added
+    ? `Importados ${added} trabalho(s) antigo(s).`
+    : "Nada novo para importar (já estavam aqui).";
+}
+$("#jobs-import-btn").onclick = async () => {
+  try { await importJobsData(JSON.parse($("#jobs-import-text").value)); }
+  catch(e) { $("#jobs-feedback").textContent = "JSON inválido: " + e.message; }
+};
+$("#jobs-import-file").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try { await importJobsData(JSON.parse(await file.text())); }
+  catch(err) { $("#jobs-feedback").textContent = "Arquivo inválido: " + err.message; }
+  e.target.value = "";
+});

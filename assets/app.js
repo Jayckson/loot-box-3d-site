@@ -63,7 +63,7 @@ function card(p){
       <h3>${esc(p.name)}</h3>
       <p>${esc(p.description)}</p>
       <div class="price">${p.priceFrom && p.price!=null ? "<small>a partir de</small> " : ""}${money(p.price)}</div>
-      <a class="btn" href="${INSTAGRAM}" target="_blank" rel="noopener">Encomendar</a>
+      <button type="button" class="btn" data-order="${esc(p.name)}">Solicitar pedido</button>
     </div>
   </article>`;
 }
@@ -114,4 +114,81 @@ $("#lightbox-close").addEventListener("click", closeLightbox);
 lightbox.addEventListener("click", e => { if (e.target === lightbox) closeLightbox(); });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !lightbox.hidden) closeLightbox();
+});
+
+// --- Solicitar pedido (modal) ---
+function fillOrderProducts(selected){
+  const names = [...new Set(products.map(p => p.name).filter(Boolean))];
+  if (!names.includes("Peça personalizada")) names.push("Peça personalizada");
+  $("#o-product").innerHTML = names.map(n =>
+    `<option value="${esc(n)}" ${n===selected?"selected":""}>${esc(n)}</option>`).join("");
+}
+let orderLastFocused = null;
+function openOrder(productName, btn){
+  orderLastFocused = btn || null;
+  fillOrderProducts(productName || "Peça personalizada");
+  $("#order-form").hidden = false;
+  $("#order-success").hidden = true;
+  $("#order-feedback").textContent = "";
+  $("#order-modal").hidden = false;
+  document.body.classList.add("no-scroll");
+  $("#o-name").focus();
+}
+function closeOrder(){
+  $("#order-modal").hidden = true;
+  document.body.classList.remove("no-scroll");
+  if (orderLastFocused) orderLastFocused.focus();
+}
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-order]");
+  if (btn) openOrder(btn.dataset.order, btn);
+});
+$("#order-close").addEventListener("click", closeOrder);
+$("#order-done").addEventListener("click", closeOrder);
+$("#order-modal").addEventListener("click", e => { if (e.target.id === "order-modal") closeOrder(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("#order-modal").hidden) closeOrder();
+});
+// Máscara simples (85) 99999-9999
+$("#o-whats").addEventListener("input", e => {
+  let d = e.target.value.replace(/\D/g, "");
+  if (d.startsWith("55") && d.length > 11) d = d.slice(2);
+  d = d.slice(0, 11);
+  e.target.value = d.length > 6 ? `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`
+    : d.length > 2 ? `(${d.slice(0,2)}) ${d.slice(2)}`
+    : d.length ? `(${d}` : "";
+});
+$("#order-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("#o-name").value.trim();
+  const whatsDigits = $("#o-whats").value.replace(/\D/g, "");
+  const fb = $("#order-feedback");
+  if (!name) { fb.textContent = "Conta pra gente seu nome 🙂"; $("#o-name").focus(); return; }
+  if (whatsDigits.length !== 11 || whatsDigits[2] !== "9") {
+    fb.textContent = "Confira o WhatsApp: DDD + 9 dígitos, ex.: (85) 99999-9999.";
+    $("#o-whats").focus(); return;
+  }
+  const btn = $("#order-submit");
+  btn.disabled = true; fb.textContent = "Enviando…";
+  try {
+    const r = await fetch("/api/orders", {
+      method: "POST",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify({
+        name,
+        whatsapp: whatsDigits,
+        product: $("#o-product").value,
+        quantity: Number($("#o-qty").value) || 1,
+        notes: $("#o-notes").value.trim(),
+        website: $("#o-website").value
+      })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "Não consegui enviar. Tente de novo.");
+    $("#order-form").hidden = true;
+    $("#order-success").hidden = false;
+    $("#order-done").focus();
+  } catch(err) {
+    fb.textContent = err.message + " Se preferir, chama a gente no Instagram @lootbox3d_.";
+  } finally { btn.disabled = false; }
 });

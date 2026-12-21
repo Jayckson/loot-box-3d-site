@@ -42,6 +42,12 @@
   <div class="row-actions" style="margin-bottom:1rem">
     <button class="btn btn-secondary btn-small" id="logout" type="button">Sair</button>
   </div>
+  <div class="tabs" role="tablist" aria-label="Seções do admin">
+    <button type="button" class="tab active" data-tab="catalogo">Catálogo</button>
+    <button type="button" class="tab" data-tab="pedidos">Pedidos<span class="count" id="orders-count" hidden>0</span></button>
+    <button type="button" class="tab" data-tab="impressoes">Impressões</button>
+  </div>
+  <div id="tab-catalogo">
 
   <section class="panel">
     <h2 id="form-title">Cadastrar nova impressão</h2>
@@ -95,6 +101,80 @@
     </div>
     <p id="feedback" role="status"></p>
   </section>
+  </div>
+
+  <div id="tab-pedidos" hidden>
+    <section class="panel">
+      <h2>Pedidos do site</h2>
+      <p class="muted">Pedidos enviados pelo formulário do site. Chame o cliente no WhatsApp para combinar pagamento e entrega.</p>
+      <div class="row-actions" style="margin-bottom:1rem">
+        <button class="btn btn-secondary btn-small" id="orders-reload" type="button">Atualizar pedidos</button>
+      </div>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Pedido</th><th>Cliente</th><th>Status</th><th></th></tr></thead>
+        <tbody id="orders-rows"></tbody>
+      </table>
+      </div>
+      <p id="orders-empty" class="muted" hidden>Nenhum pedido ainda.</p>
+      <p id="orders-feedback" role="status"></p>
+    </section>
+  </div>
+
+  <div id="tab-impressoes" hidden>
+    <div class="summary" id="jobs-summary"></div>
+    <section class="panel">
+      <h2 id="job-form-title">Novo trabalho de impressão</h2>
+      <form id="job-form">
+        <input type="hidden" id="j-id">
+        <div class="form-grid">
+          <div class="field"><label for="j-cliente">Cliente *</label><input id="j-cliente" required></div>
+          <div class="field"><label for="j-telefone">WhatsApp do cliente</label><input id="j-telefone" inputmode="tel" placeholder="(85) 99999-9999"></div>
+          <div class="field"><label for="j-produto">Produto *</label><input id="j-produto" required></div>
+          <div class="field"><label for="j-quantidade">Quantidade</label><input id="j-quantidade" type="number" min="1" value="1"></div>
+          <div class="field"><label for="j-material">Material</label><input id="j-material" placeholder="PLA, PETG…"></div>
+          <div class="field"><label for="j-cor">Cor do filamento</label><input id="j-cor" placeholder="Vermelho e verde…"></div>
+          <div class="field"><label for="j-total">Valor total (R$)</label><input id="j-total" type="number" min="0" step="0.01" placeholder="0,00"></div>
+          <div class="field"><label for="j-pago">Valor já pago (R$)</label><input id="j-pago" type="number" min="0" step="0.01" placeholder="0,00"></div>
+          <div class="field"><label for="j-status">Status</label>
+            <select id="j-status">
+              <option>orçamento</option><option>fila</option><option>imprimindo</option>
+              <option>pronto</option><option>entregue</option>
+            </select></div>
+          <div class="field"><label for="j-prazo">Prazo</label><input id="j-prazo" type="date"></div>
+        </div>
+        <div class="field"><label for="j-link">Link de cobrança (Nubank)</label>
+          <input id="j-link" type="url" placeholder="https://nubank.com.br/cobrar/… (opcional)"></div>
+        <div class="field"><label for="j-obs">Observações</label><textarea id="j-obs" rows="2"></textarea></div>
+        <div class="row-actions">
+          <button class="btn btn-cta" type="submit">Salvar trabalho</button>
+          <button class="btn btn-secondary" type="button" id="job-cancel" hidden>Cancelar edição</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Trabalhos (<span id="jobs-count">0</span>)</h2>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Cliente / Produto</th><th>Status</th><th>Valores</th><th></th></tr></thead>
+        <tbody id="jobs-rows"></tbody>
+      </table>
+      </div>
+      <p id="jobs-empty" class="muted" hidden>Nenhum trabalho cadastrado ainda.</p>
+      <div class="row-actions" style="margin-top:1rem">
+        <button class="btn btn-secondary btn-small" id="jobs-export" type="button">Exportar JSON</button>
+        <label class="btn btn-secondary btn-small" for="jobs-import-file">Importar JSON</label>
+        <input id="jobs-import-file" type="file" accept="application/json" hidden>
+        <button class="btn btn-secondary btn-small" id="jobs-reload" type="button">Recarregar do servidor</button>
+      </div>
+      <div class="field" style="margin-top:1rem">
+        <label for="jobs-import-text">Importar trabalhos antigos (colar JSON de migração)</label>
+        <textarea id="jobs-import-text" rows="4" placeholder='[{"cliente":"…","produto":"…", …}]'></textarea>
+      </div>
+      <button class="btn btn-secondary btn-small" id="jobs-import-btn" type="button">Importar JSON colado</button>
+      <p id="jobs-feedback" role="status"></p>
+    </section>
+  </div>
   </div>
 </main>
 <script src="assets/admin.js"></script>
