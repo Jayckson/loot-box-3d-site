@@ -18,6 +18,13 @@ export async function onRequestGet({env}) {
   return json({products: stored});
 }
 
+export async function onRequestAuth({request, env}) {
+  if (!env.ADMIN_PASSWORD) return json({error: "ADMIN_PASSWORD não definida."}, 503);
+  const given = request.headers.get("x-admin-password") || "";
+  if (!timingSafeEqual(given, env.ADMIN_PASSWORD)) return json({error: "Senha incorreta."}, 401);
+  return json({ok: true});
+}
+
 export async function onRequestPost({request, env}) {
   if (!env.LOOTBOX_KV) return json({error: "KV não configurado (binding LOOTBOX_KV)."}, 503);
   if (!env.ADMIN_PASSWORD) return json({error: "ADMIN_PASSWORD não definida no Pages."}, 503);

@@ -32,6 +32,23 @@ async function load(){
         render(); return;
       }
     }
+    if (r.status === 404) {
+      // KV ainda vazio: a API existe, só não foi populada. Sem isto o admin
+      // caía em modo local e a primeira gravação nunca chegava ao servidor.
+      apiAvailable = true;
+      const local = localStorage.getItem(LS_KEY);
+      if (local) { try { products = JSON.parse(local); } catch(e) { products = []; } }
+      if (!products.length) {
+        try {
+          const seed = await fetch("data/products.json");
+          if (seed.ok) products = await seed.json();
+        } catch(e) {}
+      }
+      $("#mode").innerHTML = "<strong>Modo servidor:</strong> o banco do catálogo ainda está vazio. " +
+        "Confira os itens, informe a senha do admin e salve qualquer item — essa primeira gravação " +
+        "popula o banco e passa a valer para todos os visitantes.";
+      render(); return;
+    }
   } catch(e) {}
   // 2) localStorage
   apiAvailable = false;
@@ -152,4 +169,44 @@ $("#import-file").addEventListener("change", async e => {
 });
 
 $("#reload").onclick = load;
-load();
+
+// --- Tela de login: o formulário só aparece após validar a senha no servidor.
+async function tryLogin(password) {
+  const r = await fetch("api/auth", {method: "POST", headers: {"x-admin-password": password}});
+  return r.ok;
+}
+async function enterAdmin() {
+  $("#login-panel").hidden = true;
+  $("#admin-area").hidden = false;
+  await load();
+}
+$("#login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("#login-btn"); btn.disabled = true;
+  $("#login-feedback").textContent = "Validando…";
+  try {
+    if (await tryLogin(passwordInput.value)) {
+      sessionStorage.setItem("lootbox3d-admin-password", passwordInput.value);
+      await enterAdmin();
+    } else {
+      $("#login-feedback").textContent = "Senha incorreta. Tente de novo.";
+    }
+  } catch(err) {
+    $("#login-feedback").textContent = "Não consegui falar com o servidor. Tente de novo.";
+  } finally { btn.disabled = false; }
+});
+$("#logout").onclick = () => {
+  sessionStorage.removeItem("lootbox3d-admin-password");
+  passwordInput.value = "";
+  $("#admin-area").hidden = true;
+  $("#login-panel").hidden = false;
+  $("#login-feedback").textContent = "Você saiu do admin.";
+};
+// Sessão já autenticada nesta aba: entra direto, revalidando no servidor.
+(async () => {
+  const saved = sessionStorage.getItem("lootbox3d-admin-password");
+  if (saved) {
+    passwordInput.value = saved;
+    try { if (await tryLogin(saved)) await enterAdmin(); } catch(e) {}
+  }
+})();

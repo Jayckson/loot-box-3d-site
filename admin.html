@@ -23,16 +23,26 @@
   <h1>Área administrativa</h1>
   <p id="mode" class="notice" role="status">Verificando conexão com a API…</p>
 
-  <section class="panel">
-    <h2>Acesso</h2>
-    <div class="field">
-      <label for="password">Senha do admin</label>
-      <input id="password" type="password" autocomplete="current-password"
-             placeholder="A senha definida na variável ADMIN_PASSWORD do Cloudflare Pages">
-    </div>
-    <p>A senha fica só nesta aba (sessionStorage) e é enviada apenas para a API do próprio site ao salvar.
-       Sem API configurada, o admin funciona em <strong>modo local</strong> neste navegador.</p>
+  <section class="panel" id="login-panel">
+    <h2>Entrar</h2>
+    <form id="login-form">
+      <div class="field">
+        <label for="password">Senha do admin</label>
+        <input id="password" type="password" autocomplete="current-password" required
+               placeholder="A senha definida na variável ADMIN_PASSWORD da Cloudflare">
+      </div>
+      <div class="row-actions">
+        <button class="btn btn-cta" type="submit" id="login-btn">Entrar</button>
+      </div>
+      <p id="login-feedback" role="status"></p>
+    </form>
+    <p>A senha é validada no servidor e fica só nesta aba (sessionStorage).</p>
   </section>
+
+  <div id="admin-area" hidden>
+  <div class="row-actions" style="margin-bottom:1rem">
+    <button class="btn btn-secondary btn-small" id="logout" type="button">Sair</button>
+  </div>
 
   <section class="panel">
     <h2 id="form-title">Cadastrar nova impressão</h2>
@@ -86,6 +96,7 @@
     </div>
     <p id="feedback" role="status"></p>
   </section>
+  </div>
 </main>
 <script src="assets/admin.js"></script>
 </body>
