@@ -69,11 +69,14 @@
           <input id="f-price" type="number" min="0" step="0.01" placeholder="39.90"></div>
         <div class="field"><label for="f-image">Imagem (URL)</label>
           <input id="f-image" type="url" placeholder="https://… (opcional)"></div>
+        <div class="field"><label for="f-instagram">Post no Instagram (URL)</label>
+          <input id="f-instagram" type="url" placeholder="https://www.instagram.com/p/… (opcional)"></div>
         <div class="field"><label for="f-color">Cor do card (quando sem foto)</label>
           <input id="f-color" type="color" value="#7C3AED"></div>
         <div class="field">
           <label class="check"><input id="f-pricefrom" type="checkbox" checked> Preço “a partir de”</label>
           <label class="check"><input id="f-featured" type="checkbox"> Destaque no catálogo</label>
+          <label class="check"><input id="f-active" type="checkbox" checked> Ativo — exibir no site</label>
         </div>
       </div>
       <div class="field"><label for="f-description">Descrição</label>
@@ -107,7 +110,13 @@
     <section class="panel">
       <h2>Pedidos do site</h2>
       <p class="muted">Pedidos enviados pelo formulário do site. Chame o cliente no WhatsApp para combinar pagamento e entrega.</p>
-      <div class="row-actions" style="margin-bottom:1rem">
+      <div class="filter-row">
+        <label for="orders-filter">Filtrar por status</label>
+        <select class="status-select" id="orders-filter">
+          <option value="">Todos</option>
+          <option>novo</option><option>em conversa</option><option>aprovado</option>
+          <option>recusado</option><option>concluído</option>
+        </select>
         <button class="btn btn-secondary btn-small" id="orders-reload" type="button">Atualizar pedidos</button>
       </div>
       <div style="overflow-x:auto">
@@ -116,12 +125,13 @@
         <tbody id="orders-rows"></tbody>
       </table>
       </div>
-      <p id="orders-empty" class="muted" hidden>Nenhum pedido ainda.</p>
+      <p id="orders-empty" class="muted" hidden>Nenhum pedido com esse status.</p>
       <p id="orders-feedback" role="status"></p>
     </section>
   </div>
 
   <div id="tab-impressoes" hidden>
+    <p class="muted" style="margin-bottom:.5rem">Resumo geral (todos os trabalhos, independente do filtro da lista):</p>
     <div class="summary" id="jobs-summary"></div>
     <section class="panel">
       <h2 id="job-form-title">Novo trabalho de impressão</h2>
@@ -154,25 +164,40 @@
     </section>
     <section class="panel">
       <h2>Trabalhos (<span id="jobs-count">0</span>)</h2>
+      <div class="filter-row">
+        <label for="jobs-filter">Filtrar por status</label>
+        <select class="status-select" id="jobs-filter">
+          <option value="">Todos</option>
+          <option>orçamento</option><option>fila</option><option>imprimindo</option>
+          <option>pronto</option><option>entregue</option>
+        </select>
+      </div>
       <div style="overflow-x:auto">
       <table>
         <thead><tr><th>Cliente / Produto</th><th>Status</th><th>Valores</th><th></th></tr></thead>
         <tbody id="jobs-rows"></tbody>
       </table>
       </div>
-      <p id="jobs-empty" class="muted" hidden>Nenhum trabalho cadastrado ainda.</p>
+      <p id="jobs-empty" class="muted" hidden>Nenhum trabalho com esse status.</p>
       <div class="row-actions" style="margin-top:1rem">
-        <button class="btn btn-secondary btn-small" id="jobs-export" type="button">Exportar JSON</button>
-        <label class="btn btn-secondary btn-small" for="jobs-import-file">Importar JSON</label>
-        <input id="jobs-import-file" type="file" accept="application/json" hidden>
         <button class="btn btn-secondary btn-small" id="jobs-reload" type="button">Recarregar do servidor</button>
+      </div>
+      <p id="jobs-feedback" role="status"></p>
+    </section>
+    <section class="panel">
+      <h2>Backup / Importação</h2>
+      <p class="muted">Exporte uma cópia dos trabalhos ou importe um JSON (backup ou migração do controle antigo). A importação ignora trabalhos que já existem, sem duplicar.</p>
+      <div class="row-actions">
+        <button class="btn btn-secondary btn-small" id="jobs-export" type="button">Exportar JSON</button>
+        <label class="btn btn-secondary btn-small" for="jobs-import-file">Importar JSON (arquivo)</label>
+        <input id="jobs-import-file" type="file" accept="application/json" hidden>
       </div>
       <div class="field" style="margin-top:1rem">
         <label for="jobs-import-text">Importar trabalhos antigos (colar JSON de migração)</label>
         <textarea id="jobs-import-text" rows="4" placeholder='[{"cliente":"…","produto":"…", …}]'></textarea>
       </div>
       <button class="btn btn-secondary btn-small" id="jobs-import-btn" type="button">Importar JSON colado</button>
-      <p id="jobs-feedback" role="status"></p>
+      <p id="jobs-backup-feedback" role="status"></p>
     </section>
   </div>
   </div>

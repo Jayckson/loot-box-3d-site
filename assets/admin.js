@@ -88,8 +88,8 @@ async function persist(){
 
 function render(){
   $("#count").textContent = products.length;
-  $("#rows").innerHTML = products.map((p,i) => `<tr>
-    <td><strong>${esc(p.name)}</strong>${p.featured ? " ⭐" : ""}</td>
+  $("#rows").innerHTML = products.map((p,i) => `<tr class="${p.active===false ? "inactive" : ""}">
+    <td><strong>${esc(p.name)}</strong>${p.featured ? " ⭐" : ""}${p.active===false ? '<span class="pill-off">Desativado</span>' : ""}${p.instagramUrl ? ` <a href="${esc(p.instagramUrl)}" target="_blank" rel="noopener" title="Ver post no Instagram">📷</a>` : ""}</td>
     <td>${esc(p.category)}</td>
     <td>${p.priceFrom && p.price!=null ? "a partir de " : ""}${money(p.price)}</td>
     <td><div class="row-actions">
@@ -114,6 +114,8 @@ function edit(i){
   $("#f-id").value = p.id; $("#f-name").value = p.name || "";
   $("#f-category").value = p.category || "";
   $("#f-price").value = p.price ?? ""; $("#f-image").value = p.image || "";
+  $("#f-instagram").value = p.instagramUrl || "";
+  $("#f-active").checked = p.active !== false;
   $("#f-color").value = /^#[0-9a-f]{6}$/i.test(p.color||"") ? p.color : "#7C3AED";
   $("#f-pricefrom").checked = !!p.priceFrom; $("#f-featured").checked = !!p.featured;
   $("#f-description").value = p.description || "";
@@ -124,7 +126,7 @@ function edit(i){
 
 function resetForm(){
   $("#form").reset(); $("#f-id").value = ""; $("#f-color").value = "#7C3AED";
-  $("#f-pricefrom").checked = true;
+  $("#f-pricefrom").checked = true; $("#f-active").checked = true;
   $("#form-title").textContent = "Cadastrar nova impressão";
   $("#cancel-edit").hidden = true;
 }
@@ -132,6 +134,11 @@ $("#cancel-edit").onclick = resetForm;
 
 $("#form").addEventListener("submit", async e => {
   e.preventDefault();
+  const insta = $("#f-instagram").value.trim();
+  if (insta && !/^https:\/\/(www\.)?instagram\.com\//.test(insta)) {
+    feedback("Link do Instagram inválido: use uma URL https://www.instagram.com/… ou deixe vazio.");
+    $("#f-instagram").focus(); return;
+  }
   const priceRaw = $("#f-price").value.trim();
   const item = {
     id: $("#f-id").value || slug($("#f-name").value),
@@ -141,6 +148,8 @@ $("#form").addEventListener("submit", async e => {
     priceFrom: $("#f-pricefrom").checked,
     description: $("#f-description").value.trim(),
     image: $("#f-image").value.trim(),
+    instagramUrl: $("#f-instagram").value.trim(),
+    active: $("#f-active").checked,
     featured: $("#f-featured").checked,
     color: $("#f-color").value
   };
@@ -215,6 +224,7 @@ $("#logout").onclick = () => {
 
 // ================= Pedidos + Controle de Impressões =================
 let orders = [], jobs = [];
+let ordersFilter = "", jobsFilter = "";
 const authHeaders = () => ({"content-type":"application/json",
   "x-admin-password": passwordInput.value});
 const waDigits = raw => {
@@ -263,8 +273,10 @@ function renderOrders(){
   const novos = orders.filter(o => o.status === "novo").length;
   const badge = $("#orders-count");
   badge.hidden = !novos; badge.textContent = novos;
-  $("#orders-empty").hidden = orders.length > 0;
-  $("#orders-rows").innerHTML = orders.map((o,i) => {
+  const visibleOrders = orders.map((o,i) => ({o,i}))
+    .filter(({o}) => !ordersFilter || o.status === ordersFilter);
+  $("#orders-empty").hidden = visibleOrders.length > 0;
+  $("#orders-rows").innerHTML = visibleOrders.map(({o,i}) => {
     const wa = waDigits(o.whatsapp);
     const msg = encodeURIComponent(
       `Oi, ${o.name}! Aqui é da Loot Box 3D 🎮 Recebemos seu pedido pelo site: ` +
@@ -305,7 +317,7 @@ function renderOrders(){
       prazo: null, linkCobranca: "", observacoes: o.notes || "",
       createdAt: new Date().toISOString()
     });
-    if (o.status === "novo") o.status = "em conversa";
+    o.status = "aprovado";
     await persistJobs(); await persistOrders();
     showTab("impressoes");
     $("#jobs-feedback").textContent =
@@ -314,6 +326,7 @@ function renderOrders(){
   });
 }
 $("#orders-reload").onclick = loadOrders;
+$("#orders-filter").onchange = e => { ordersFilter = e.target.value; renderOrders(); };
 
 // ---- Impressões (controle migrado) ----
 async function loadJobs(){
@@ -357,9 +370,12 @@ function renderJobs(){
     `<div><span>Recebido</span><strong>${money(recebido)}</strong></div>` +
     `<div><span>Em produção</span><strong>${producao}</strong></div>` +
     `<div><span>Prontos</span><strong>${prontos}</strong></div>`;
-  $("#jobs-count").textContent = jobs.length;
-  $("#jobs-empty").hidden = jobs.length > 0;
-  $("#jobs-rows").innerHTML = jobs.map((j,i) => {
+  const visibleJobs = jobs.map((j,i) => ({j,i}))
+    .filter(({j}) => !jobsFilter || j.status === jobsFilter);
+  $("#jobs-count").textContent = jobsFilter
+    ? `${visibleJobs.length} de ${jobs.length}` : jobs.length;
+  $("#jobs-empty").hidden = visibleJobs.length > 0;
+  $("#jobs-rows").innerHTML = visibleJobs.map(({j,i}) => {
     const falta = Math.max(0,(j.valorTotalCents||0)-(j.valorPagoCents||0)) / 100;
     const wa = waDigits(j.telefone);
     const cobrar = wa && falta > 0
@@ -462,6 +478,7 @@ $("#job-form").addEventListener("submit", async e => {
   await persistJobs();
 });
 $("#jobs-reload").onclick = loadJobs;
+$("#jobs-filter").onchange = e => { jobsFilter = e.target.value; renderJobs(); };
 $("#jobs-export").onclick = () => {
   const blob = new Blob([JSON.stringify(jobs, null, 2)], {type:"application/json"});
   const a = document.createElement("a");
@@ -480,17 +497,17 @@ async function importJobsData(data){
     jobs.push(job); known.add(job.id); added++;
   }
   await persistJobs();
-  $("#jobs-feedback").textContent = added
+  $("#jobs-backup-feedback").textContent = added
     ? `Importados ${added} trabalho(s) antigo(s).`
     : "Nada novo para importar (já estavam aqui).";
 }
 $("#jobs-import-btn").onclick = async () => {
   try { await importJobsData(JSON.parse($("#jobs-import-text").value)); }
-  catch(e) { $("#jobs-feedback").textContent = "JSON inválido: " + e.message; }
+  catch(e) { $("#jobs-backup-feedback").textContent = "JSON inválido: " + e.message; }
 };
 $("#jobs-import-file").addEventListener("change", async e => {
   const file = e.target.files[0]; if (!file) return;
   try { await importJobsData(JSON.parse(await file.text())); }
-  catch(err) { $("#jobs-feedback").textContent = "Arquivo inválido: " + err.message; }
+  catch(err) { $("#jobs-backup-feedback").textContent = "Arquivo inválido: " + err.message; }
   e.target.value = "";
 });

@@ -15,6 +15,7 @@ const SEED = [
 const INSTAGRAM = "https://www.instagram.com/lootbox3d_/";
 // CONFIGURÁVEL: quando houver WhatsApp comercial oficial, troque INSTAGRAM pelo link wa.me do negócio.
 let products = SEED, activeCategory = "Todas", query = "";
+const visibleProducts = () => products.filter(p => p.active !== false);
 
 const $ = s => document.querySelector(s);
 const money = v => v == null ? "Sob consulta" :
@@ -36,7 +37,7 @@ async function loadProducts(){
 }
 
 function renderFilters(){
-  const cats = ["Todas", ...new Set(products.map(p => p.category).filter(Boolean))];
+  const cats = ["Todas", ...new Set(visibleProducts().map(p => p.category).filter(Boolean))];
   $("#filters").innerHTML = cats.map(c =>
     `<button type="button" class="chip ${c===activeCategory?"active":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
   document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
@@ -63,6 +64,7 @@ function card(p){
       <h3>${esc(p.name)}</h3>
       <p>${esc(p.description)}</p>
       <div class="price">${p.priceFrom && p.price!=null ? "<small>a partir de</small> " : ""}${money(p.price)}</div>
+      ${/^https:\/\/(www\.)?instagram\.com\//.test(p.instagramUrl||"") ? `<a class="card-insta" href="${esc(p.instagramUrl)}" target="_blank" rel="noopener">📷 Ver no Instagram</a>` : ""}
       <button type="button" class="btn" data-order="${esc(p.name)}">Solicitar pedido</button>
     </div>
   </article>`;
@@ -70,7 +72,7 @@ function card(p){
 
 function renderGrid(){
   const q = query.trim().toLowerCase();
-  const list = products.filter(p =>
+  const list = visibleProducts().filter(p =>
     (activeCategory==="Todas" || p.category===activeCategory) &&
     (!q || `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(q)));
   // Destaques primeiro, mantendo a ordem cadastrada.
@@ -118,7 +120,7 @@ document.addEventListener("keydown", e => {
 
 // --- Solicitar pedido (modal) ---
 function fillOrderProducts(selected){
-  const names = [...new Set(products.map(p => p.name).filter(Boolean))];
+  const names = [...new Set(visibleProducts().map(p => p.name).filter(Boolean))];
   if (!names.includes("Peça personalizada")) names.push("Peça personalizada");
   $("#o-product").innerHTML = names.map(n =>
     `<option value="${esc(n)}" ${n===selected?"selected":""}>${esc(n)}</option>`).join("");

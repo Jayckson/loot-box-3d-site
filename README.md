@@ -78,7 +78,11 @@ os visitantes):
 
 - **Cadastrar:** preencha nome, categoria, preço (vazio = “sob consulta”),
   descrição, URL de imagem (opcional; sem foto, o card usa a cor escolhida),
+  URL do post no Instagram (opcional; vira “Ver no Instagram” no card),
   marque “a partir de” e/ou “destaque” e clique em **Salvar item**.
+- **Desativar sem excluir:** desmarque “Ativo — exibir no site” e salve: o
+  item some do site público (catálogo, busca e pedido), mas continua no
+  admin, marcado como desativado, pronto para reativar.
 - **Editar/Excluir:** botões na tabela de itens.
 - **Exportar JSON:** baixa uma cópia do catálogo (backup / migração).
 - **Importar JSON:** carrega um catálogo exportado antes.
@@ -103,8 +107,9 @@ os visitantes):
 Cada card do catálogo tem **Solicitar pedido** (e há botões para peça
 personalizada). O cliente deixa nome, WhatsApp, produto, quantidade e
 observação; o pedido é gravado no KV (chave `orders`) e aparece na aba
-**Pedidos** do admin, onde dá para chamar no WhatsApp, mudar o status,
-excluir ou **virar trabalho de impressão**. A lista de pedidos nunca é
+**Pedidos** do admin, onde dá para filtrar por status, chamar no WhatsApp,
+mudar o status, excluir ou **virar trabalho de impressão** (o pedido passa
+automaticamente para “aprovado”). A lista de pedidos nunca é
 pública: só o admin (senha) lê.
 
 ### Ativar o aviso por e-mail (Jayckson + Elba)

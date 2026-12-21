@@ -55,6 +55,9 @@ function sanitize(p) {
     description: str(p.description, 600),
     image: /^https?:\/\//.test(p.image || "") ? str(p.image, 500) : "",
     featured: !!p.featured,
+    active: p.active !== false,
+    instagramUrl: /^https:\/\/(www\.)?instagram\.com\//.test(p.instagramUrl || "")
+      ? str(p.instagramUrl, 500) : "",
     color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#7C3AED"
   };
 }
