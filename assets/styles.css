@@ -157,3 +157,12 @@ select.status-select option{color:#0F172A}
 .pagination .page-btn:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
 .pagination .page-info{color:var(--muted);font-weight:800;font-size:.94rem}
 .pagination .page-info strong{color:var(--amarelo)}
+
+/* Conversor de link do Drive + prévia da imagem (admin) */
+.field-hint{color:var(--muted);font-size:.86rem;line-height:1.35}
+.field-feedback{color:#4ADE80;font-weight:800;font-size:.88rem;min-height:1em}
+.field-warn{color:var(--amarelo);font-weight:700;font-size:.86rem;line-height:1.35}
+.image-preview{display:grid;gap:.35rem}
+.image-preview[hidden]{display:none}
+.image-preview img{max-width:180px;max-height:180px;width:auto;height:auto;object-fit:cover;
+  border-radius:12px;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07)}

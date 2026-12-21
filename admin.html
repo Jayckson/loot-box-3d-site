@@ -68,7 +68,17 @@
         <div class="field"><label for="f-price">Preço (R$) — vazio = sob consulta</label>
           <input id="f-price" type="number" min="0" step="0.01" placeholder="39.90"></div>
         <div class="field"><label for="f-image">Imagem (URL)</label>
-          <input id="f-image" type="url" placeholder="https://… (opcional)"></div>
+          <input id="f-image" type="url" placeholder="Cole o link da imagem ou do Google Drive (opcional)">
+          <small class="field-hint">Pode colar o link de compartilhamento do <strong>Google Drive</strong>:
+            ele é convertido automaticamente para o link direto da imagem.
+            A imagem precisa estar compartilhada como “Qualquer pessoa com o link”.</small>
+          <small id="f-image-feedback" class="field-feedback" role="status"></small>
+          <div id="f-image-preview" class="image-preview" hidden>
+            <img id="f-image-preview-img" alt="Pré-visualização da imagem do produto">
+            <small id="f-image-preview-warn" class="field-warn" hidden>⚠️ A prévia não carregou.
+              Confira o link e se a imagem está compartilhada no Drive como “Qualquer pessoa com o link”.</small>
+          </div>
+        </div>
         <div class="field"><label for="f-instagram">Post no Instagram (URL)</label>
           <input id="f-instagram" type="url" placeholder="https://www.instagram.com/p/… (opcional)"></div>
         <div class="field"><label for="f-color">Cor do card (quando sem foto)</label>

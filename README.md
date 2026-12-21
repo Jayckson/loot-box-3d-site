@@ -98,6 +98,10 @@ os visitantes):
   `https://wa.me/55DDDNUMERO`. Não use número pessoal.
 - **Fotos dos produtos:** cadastre a URL da imagem no admin (pode ser uma
   foto hospedada no próprio repositório, ex.: `assets/fotos/robo.jpg`).
+  Também dá para **colar o link de compartilhamento do Google Drive** no
+  campo “Imagem (URL)”: o admin converte automaticamente para o link
+  direto (`lh3.googleusercontent.com/d/…`) e mostra uma prévia. A imagem
+  precisa estar compartilhada no Drive como “Qualquer pessoa com o link”.
 - **Categorias e preços de referência:** Chaveiros Geek R$ 15–25 ·
   Miniaturas & Colecionáveis R$ 40–90 · Action Figures R$ 80–180 ·
   Organizadores Temáticos R$ 50–120 · Loot Box Surpresa R$ 60–100.

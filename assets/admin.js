@@ -18,6 +18,61 @@ passwordInput.addEventListener("input", () =>
 
 function feedback(msg){ $("#feedback").textContent = msg; }
 
+// --- Conversor de link do Google Drive -> link direto da imagem (lh3).
+// Aceita link de compartilhamento do Drive ou o ID puro; URLs comuns e
+// links já convertidos (lh3.googleusercontent.com) ficam como estão.
+function driveImageUrl(value){
+  const v = String(value || "").trim();
+  if (!v || /^https:\/\/lh3\.googleusercontent\.com\//i.test(v)) return null;
+  let id = null;
+  const byPath = v.match(/(?:drive|docs)\.google\.com\/file\/d\/([-\w]{25,})/i);
+  if (byPath) id = byPath[1];
+  else if (/^(?:https?:\/\/)?(?:drive|docs)\.google\.com\//i.test(v) ||
+           /^(?:https?:\/\/)?drive\.usercontent\.google\.com\//i.test(v)) {
+    const byQuery = v.match(/[?&]id=([-\w]{25,})/);
+    if (byQuery) id = byQuery[1];
+  }
+  else if (/^(?=.*[A-Za-z])(?=.*[\d_-])[-\w]{25,}$/.test(v)) id = v; // ID puro
+  return id ? `https://lh3.googleusercontent.com/d/${id}=w1200` : null;
+}
+
+const imageInput = $("#f-image");
+function updateImagePreview(){
+  const url = imageInput.value.trim();
+  const box = $("#f-image-preview"), img = $("#f-image-preview-img");
+  if (!/^https?:\/\//i.test(url)) { box.hidden = true; img.removeAttribute("src"); return; }
+  $("#f-image-preview-warn").hidden = true;
+  img.hidden = false;
+  box.hidden = false;
+  if (img.getAttribute("src") !== url) img.src = url;
+}
+$("#f-image-preview-img").addEventListener("error", () => {
+  $("#f-image-preview-img").hidden = true;
+  $("#f-image-preview-warn").hidden = false;
+});
+$("#f-image-preview-img").addEventListener("load", () => {
+  $("#f-image-preview-img").hidden = false;
+  $("#f-image-preview-warn").hidden = true;
+});
+function convertDriveImage(){
+  const converted = driveImageUrl(imageInput.value);
+  if (converted) {
+    imageInput.value = converted;
+    $("#f-image-feedback").textContent = "Link do Drive convertido ✓";
+  }
+  updateImagePreview();
+}
+imageInput.addEventListener("paste", () => setTimeout(convertDriveImage, 0));
+imageInput.addEventListener("change", convertDriveImage);
+imageInput.addEventListener("blur", convertDriveImage);
+let imagePreviewTimer = null;
+imageInput.addEventListener("input", () => {
+  $("#f-image-feedback").textContent = "";
+  clearTimeout(imagePreviewTimer);
+  imagePreviewTimer = setTimeout(updateImagePreview, 600);
+});
+
+
 async function load(){
   // 1) API
   try {
@@ -119,6 +174,7 @@ function edit(i){
   $("#f-color").value = /^#[0-9a-f]{6}$/i.test(p.color||"") ? p.color : "#7C3AED";
   $("#f-pricefrom").checked = !!p.priceFrom; $("#f-featured").checked = !!p.featured;
   $("#f-description").value = p.description || "";
+  $("#f-image-feedback").textContent = ""; updateImagePreview();
   $("#form-title").textContent = "Editar: " + p.name;
   $("#cancel-edit").hidden = false;
   $("#form").scrollIntoView({behavior:"smooth"});
@@ -127,6 +183,7 @@ function edit(i){
 function resetForm(){
   $("#form").reset(); $("#f-id").value = ""; $("#f-color").value = "#7C3AED";
   $("#f-pricefrom").checked = true; $("#f-active").checked = true;
+  $("#f-image-feedback").textContent = ""; updateImagePreview();
   $("#form-title").textContent = "Cadastrar nova impressão";
   $("#cancel-edit").hidden = true;
 }
@@ -134,6 +191,7 @@ $("#cancel-edit").onclick = resetForm;
 
 $("#form").addEventListener("submit", async e => {
   e.preventDefault();
+  convertDriveImage();
   const insta = $("#f-instagram").value.trim();
   if (insta && !/^https:\/\/(www\.)?instagram\.com\//.test(insta)) {
     feedback("Link do Instagram inválido: use uma URL https://www.instagram.com/… ou deixe vazio.");
