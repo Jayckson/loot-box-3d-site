@@ -203,3 +203,8 @@ itens com imagem, total, validade e contatos) — escolha “Salvar como
 PDF” para enviar ao cliente. Também dá para duplicar um orçamento
 (novo número, volta a rascunho), excluir com confirmação e abrir o
 WhatsApp do cliente com mensagem pronta citando número e total.
+**Virar trabalho:** cria um trabalho por item na aba Impressões (cliente,
+WhatsApp, produto, quantidade e material vêm do orçamento; desconto
+rateado entre os itens, fechando no total), já na fila, marca o orçamento
+como aprovado e trava o botão para não duplicar — duplicar o orçamento
+libera de novo.

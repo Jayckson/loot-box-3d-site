@@ -618,18 +618,21 @@ async function loadJobs(){
   renderJobs();
 }
 async function persistJobs(){
+  let ok = false;
   try {
     const r = await fetch("/api/jobs", {method:"PUT", headers:authHeaders(),
       body: JSON.stringify({jobs})});
-    if (r.status === 401) { sessionExpired(); renderJobs(); return; }
+    if (r.status === 401) { sessionExpired(); renderJobs(); return false; }
     if (!r.ok) throw new Error(r.status);
     const data = await r.json().catch(() => null);
     if (data && Array.isArray(data.jobs)) jobs = data.jobs;
     $("#jobs-feedback").textContent = "Trabalhos salvos no servidor.";
+    ok = true;
   } catch(e) {
     $("#jobs-feedback").textContent = "Não consegui salvar os trabalhos. Tente de novo.";
   }
   renderJobs();
+  return ok;
 }
 const JOB_STATUS = ["orçamento","fila","imprimindo","pronto","entregue"];
 function chargeMessage(j){
@@ -1155,6 +1158,41 @@ function orcValidade(o){
   }
   return "";
 }
+// Orçamento aprovado vira trabalho(s) na aba Impressões, sem redigitar:
+// um trabalho por item (cliente, WhatsApp, produto, quantidade e material
+// vêm do orçamento), já na fila. O desconto é rateado entre os itens na
+// proporção do subtotal, com os centavos restantes no último item, para a
+// soma dos trabalhos fechar exatamente no total do orçamento.
+function orcParaTrabalhos(o){
+  const itens = (o.itens || []).filter(it => it && it.produto);
+  const {subtotal, desconto} = orcTotals(o);
+  let descontoRestante = desconto;
+  return itens.map((it, idx) => {
+    const itemSubtotal = (it.quantidade || 1) * (it.valorUnitarioCents || 0);
+    const itemDesconto = idx === itens.length - 1
+      ? descontoRestante
+      : (subtotal > 0 ? Math.floor(desconto * itemSubtotal / subtotal) : 0);
+    descontoRestante -= itemDesconto;
+    const detalhes = [
+      `Orçamento ${orcNumero(o)}`,
+      it.tamanho ? `Tamanho: ${it.tamanho}` : "",
+      it.resolucao ? `Resolução: ${it.resolucao}` : "",
+      o.observacoes || ""
+    ].filter(Boolean).join(" · ");
+    return {
+      id: "job-" + Date.now().toString(36) +
+        Math.random().toString(36).slice(2, 7) + idx,
+      cliente: o.cliente, telefone: o.telefone || "", produto: it.produto,
+      quantidade: it.quantidade || 1, material: it.material || "", cor: "",
+      valorTotalCents: Math.max(0, itemSubtotal - itemDesconto),
+      valorPagoCents: 0, status: "fila",
+      prazo: null, linkCobranca: "", observacoes: detalhes.slice(0, 1000),
+      codigo: Math.random().toString(36).slice(2, 8) +
+        Math.random().toString(36).slice(2, 6),
+      createdAt: new Date().toISOString()
+    };
+  });
+}
 async function loadOrcamentos(){
   try {
     const r = await fetch("/api/orcamentos", {headers: authHeaders()});
@@ -1373,6 +1411,9 @@ function renderOrcamentos(){
         <button type="button" class="btn btn-cta btn-small" data-orc-pdf="${i}">📄 Gerar PDF</button>
         ${wa ? `<a class="btn btn-secondary btn-small" target="_blank" rel="noopener"
           href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ""}
+        ${o.trabalhosCriadosEm
+          ? `<button type="button" class="btn btn-secondary btn-small" disabled>Trabalho criado ✓</button>`
+          : `<button type="button" class="btn btn-secondary btn-small" data-orc-job="${i}">Virar trabalho</button>`}
         <button type="button" class="btn btn-secondary btn-small" data-orc-edit="${i}">Editar</button>
         <button type="button" class="btn btn-secondary btn-small" data-orc-dup="${i}">Duplicar</button>
         <button type="button" class="btn btn-danger btn-small" data-orc-del="${i}">Excluir</button>
@@ -1393,10 +1434,50 @@ function renderOrcamentos(){
     copy.id = "orc-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     copy.numero = null; // servidor atribui o próximo número
     copy.status = "rascunho";
+    copy.trabalhosCriadosEm = null;
     copy.createdAt = new Date().toISOString();
     orcamentos.unshift(copy);
     orcPage = 1;
     await persistOrcamentos("Orçamento duplicado como rascunho (novo número).");
+  });
+  document.querySelectorAll("[data-orc-job]").forEach(b => b.onclick = async () => {
+    const o = orcamentos[+b.dataset.orcJob];
+    if (!o || o.trabalhosCriadosEm) return;
+    const novos = orcParaTrabalhos(o);
+    if (!novos.length) return;
+    const {total} = orcTotals(o);
+    if (!confirm(`Criar ${novos.length === 1 ? "o trabalho" : novos.length + " trabalhos"} ` +
+      `na aba Impressões a partir do orçamento ${orcNumero(o)} de ${o.cliente} ` +
+      `(${money(total / 100)})? O orçamento fica como aprovado.`)) return;
+    // Relê os trabalhos do servidor antes de gravar, para não sobrescrever
+    // trabalho criado no outro aparelho; se a leitura falhar, não grava.
+    try {
+      const r = await fetch("/api/jobs", {headers: authHeaders()});
+      if (!r.ok) throw new Error(r.status);
+      jobs = (await r.json()).jobs || [];
+    } catch(e) {
+      $("#orc-feedback").textContent =
+        "Não consegui ler os trabalhos do servidor; nada foi criado. Tente de novo.";
+      return;
+    }
+    const jobsAntes = jobs;
+    jobs = [...novos, ...jobs];
+    if (!(await persistJobs())) { jobs = jobsAntes; renderJobs(); return; }
+    o.status = "aprovado";
+    o.trabalhosCriadosEm = new Date().toISOString();
+    if (!(await persistOrcamentos(
+        `Orçamento ${orcNumero(o)} aprovado e trabalho(s) criado(s) em Impressões.`))) {
+      $("#orc-feedback").textContent =
+        "Trabalho(s) criado(s) em Impressões, mas não consegui marcar o orçamento. " +
+        "Confira lá antes de clicar de novo, para não duplicar.";
+    }
+    jobsPage = 1; jobsFilter = ""; $("#jobs-filter").value = "";
+    jobsSearch = ""; clearSearch("#jobs-search");
+    showTab("impressoes");
+    $("#jobs-feedback").textContent =
+      `${novos.length === 1 ? "Trabalho criado" : novos.length + " trabalhos criados"} ` +
+      `do orçamento ${orcNumero(o)} de ${o.cliente}, já na fila. Complete cor e prazo.`;
+    if (novos.length === 1) editJob(0);
   });
   document.querySelectorAll("[data-orc-del]").forEach(b => b.onclick = async () => {
     const o = orcamentos[+b.dataset.orcDel];
@@ -1511,6 +1592,7 @@ $("#orc-form").addEventListener("submit", async e => {
   if (idx >= 0) {
     orc.numero = orcamentos[idx].numero;
     orc.createdAt = orcamentos[idx].createdAt;
+    orc.trabalhosCriadosEm = orcamentos[idx].trabalhosCriadosEm || null;
     orcamentos[idx] = orc;
   } else {
     orcamentos.unshift(orc);

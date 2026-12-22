@@ -49,6 +49,10 @@ function sanitizeOrcamento(o) {
     validadeDias,
     validadeData: /^\d{4}-\d{2}-\d{2}$/.test(o.validadeData || "") ? o.validadeData : null,
     observacoes: str(o.observacoes, 1500),
+    // Marcado quando o orçamento já virou trabalho(s) em Impressões,
+    // para o botão não criar duplicado.
+    trabalhosCriadosEm: /^\d{4}-\d{2}-\d{2}T/.test(o.trabalhosCriadosEm || "")
+      ? str(o.trabalhosCriadosEm, 40) : null,
     createdAt: str(o.createdAt, 40) || new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
