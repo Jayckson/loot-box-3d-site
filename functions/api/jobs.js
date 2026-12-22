@@ -10,12 +10,15 @@ function cents(v) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
 }
-function sanitizeJob(j) {
+function sanitizeJob(j, storedCodigoById) {
   if (!j || typeof j !== "object" || !str(j.cliente, 160) || !str(j.produto, 200)) return null;
   return {
     id: str(j.id, 80) || "job-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    // Código de acompanhamento nunca muda: se a edição não trouxer o código
+    // (formulário antigo, outro aparelho), reaproveita o já salvo p/ este id.
     codigo: /^[A-Za-z0-9_-]{6,40}$/.test(j.codigo || "") ? j.codigo
-      : Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6),
+      : (storedCodigoById && storedCodigoById.get(str(j.id, 80)))
+        || Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6),
     cliente: str(j.cliente, 160),
     telefone: str(j.telefone, 30),
     produto: str(j.produto, 200),
@@ -45,7 +48,13 @@ export async function onJobsPut({request, env}) {
   try { body = await request.json(); } catch { return json({error: "JSON inválido."}, 400); }
   const list = Array.isArray(body) ? body : body.jobs;
   if (!Array.isArray(list)) return json({error: "Envie {jobs: [...]}."}, 400);
-  const clean = list.slice(0, 2000).map(sanitizeJob).filter(Boolean);
+  const stored = await env.LOOTBOX_KV.get(KEY, {type: "json"});
+  const storedCodigoById = new Map(
+    (Array.isArray(stored) ? stored : [])
+      .filter(j => j && j.id && j.codigo)
+      .map(j => [String(j.id), j.codigo]));
+  const clean = list.slice(0, 2000)
+    .map(j => sanitizeJob(j, storedCodigoById)).filter(Boolean);
   await env.LOOTBOX_KV.put(KEY, JSON.stringify(clean));
-  return json({ok: true, count: clean.length});
+  return json({ok: true, count: clean.length, jobs: clean});
 }

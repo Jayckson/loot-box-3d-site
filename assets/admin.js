@@ -360,6 +360,11 @@ async function enterAdmin(label){
   await load();
   loadOrders();
   loadJobs();
+  // Calculadora e Pix leem /api/settings: antes do login a leitura dá 401,
+  // então relê agora que há sessão (senão aparelho novo mostra vazio/padrão
+  // e o primeiro toque salvaria por cima do que já está no servidor).
+  if (typeof window.loadCalcSettings === "function") window.loadCalcSettings();
+  if (typeof loadPixSettings === "function") loadPixSettings();
 }
 $("#email-form").addEventListener("submit", async e => {
   e.preventDefault();
@@ -616,6 +621,8 @@ async function persistJobs(){
       body: JSON.stringify({jobs})});
     if (r.status === 401) { sessionExpired(); renderJobs(); return; }
     if (!r.ok) throw new Error(r.status);
+    const data = await r.json().catch(() => null);
+    if (data && Array.isArray(data.jobs)) jobs = data.jobs;
     $("#jobs-feedback").textContent = "Trabalhos salvos no servidor.";
   } catch(e) {
     $("#jobs-feedback").textContent = "Não consegui salvar os trabalhos. Tente de novo.";
@@ -832,7 +839,9 @@ $("#jobs-import-file").addEventListener("change", async e => {
     fixos.forEach(id => { if (saved[id] != null) el(id).value = saved[id]; });
   } catch (e) { /* sem persistência, segue com padrões */ }
   let resumo = "";
-  function calcular() {
+  // Só salva no servidor depois de ler os parâmetros salvos (pós-login).
+  let settingsLoaded = false;
+  function calcular(saveToServer) {
     const tempoH = (num("horas") * 60 + num("minutos")) / 60;
     const material = (num("peso") / 1000) * num("filamento");
     const energia = (num("consumo") / 1000) * tempoH * num("tarifa");
@@ -854,6 +863,7 @@ $("#jobs-import-file").addEventListener("change", async e => {
       const save = {};
       fixos.forEach(id => { save[id] = el(id).value; });
       localStorage.setItem("lootbox-calc", JSON.stringify(save));
+      if (!saveToServer || !settingsLoaded) return;
       clearTimeout(window.__calcSaveTimer);
       window.__calcSaveTimer = setTimeout(() => {
         fetch("/api/settings", {method: "PUT",
@@ -862,26 +872,32 @@ $("#jobs-import-file").addEventListener("change", async e => {
       }, 800);
     } catch (e) { /* ignora */ }
   }
-  ids.forEach(id => el(id).addEventListener("input", calcular));
+  ids.forEach(id => el(id).addEventListener("input", () => calcular(fixos.includes(id))));
   document.getElementById("calc-reset").addEventListener("click", () => {
     ["peso","horas","minutos","manual"].forEach(id => { el(id).value = 0; });
-    calcular();
+    calcular(false);
   });
   document.getElementById("calc-copy").addEventListener("click", async () => {
     const fb = document.getElementById("calc-feedback");
     try { await navigator.clipboard.writeText(resumo); fb.textContent = "Resumo copiado ✓"; }
     catch (e) { fb.textContent = "Não consegui copiar automaticamente neste navegador."; }
   });
-  calcular();
-  fetch("/api/settings", {headers: typeof authHeaders === "function" ? authHeaders() : {}})
-    .then(r => r.ok ? r.json() : null)
-    .then(data => {
-      const st = data && data.settings;
-      if (!st) return;
-      let mudou = false;
-      fixos.forEach(id => { if (st[id] != null && String(el(id).value) !== String(st[id])) { el(id).value = st[id]; mudou = true; } });
-      if (mudou) calcular();
-    }).catch(() => {});
+  calcular(false);
+  // Chamado ao abrir (se já há sessão) e de novo após o login (enterAdmin).
+  window.loadCalcSettings = function loadCalcSettings() {
+    return fetch("/api/settings", {headers: typeof authHeaders === "function" ? authHeaders() : {}})
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return;
+        settingsLoaded = true;
+        const st = data.settings;
+        if (!st) return;
+        let mudou = false;
+        fixos.forEach(id => { if (st[id] != null && String(el(id).value) !== String(st[id])) { el(id).value = st[id]; mudou = true; } });
+        if (mudou) calcular(false);
+      }).catch(() => {});
+  };
+  window.loadCalcSettings();
 })();
 
 // ---- Cobrança Pix (copia e cola + QR) ----
@@ -915,17 +931,20 @@ function pixPayload(valorReais, descricao) {
     pixField("62", pixField("05", "***")) + "6304";
   return payload + pixCrc16(payload);
 }
+let pixSettingsLoaded = false;
 async function loadPixSettings() {
   try {
     const r = await fetch("/api/settings", {headers: authHeaders()});
     if (!r.ok) return;
     const st = (await r.json()).settings || {};
-    pixSettings.chave = st.pixChave || "";
-    pixSettings.nome = st.pixNome || "";
-    pixSettings.cidade = st.pixCidade || "";
+    // Preserva o que já foi digitado enquanto a leitura não voltava.
+    pixSettings.chave = $("#pix-chave").value.trim() || st.pixChave || "";
+    pixSettings.nome = $("#pix-nome").value.trim() || st.pixNome || "";
+    pixSettings.cidade = $("#pix-cidade").value.trim() || st.pixCidade || "";
     $("#pix-chave").value = pixSettings.chave;
     $("#pix-nome").value = pixSettings.nome;
     $("#pix-cidade").value = pixSettings.cidade;
+    pixSettingsLoaded = true;
     if (typeof renderJobs === "function") renderJobs();
   } catch (e) { /* ignora */ }
 }
@@ -936,6 +955,16 @@ function savePixSettings() {
   pixSettings.cidade = $("#pix-cidade").value.trim();
   clearTimeout(pixSaveTimer);
   pixSaveTimer = setTimeout(async () => {
+    // Nunca salvar antes de ler o servidor: num aparelho novo os campos
+    // vazios apagariam a chave/nome/cidade já salvos.
+    if (!pixSettingsLoaded) await loadPixSettings();
+    if (!pixSettingsLoaded) {
+      $("#pix-feedback").textContent = "Não consegui ler os dados salvos; nada foi alterado.";
+      return;
+    }
+    pixSettings.chave = $("#pix-chave").value.trim();
+    pixSettings.nome = $("#pix-nome").value.trim();
+    pixSettings.cidade = $("#pix-cidade").value.trim();
     try {
       const r = await fetch("/api/settings", {method: "PUT", headers: authHeaders(),
         body: JSON.stringify({settings: {pixChave: pixSettings.chave,
@@ -950,8 +979,9 @@ function savePixSettings() {
   const el = $(sel);
   if (el) el.addEventListener("input", savePixSettings);
 });
-function openPixModal(j) {
+async function openPixModal(j) {
   const falta = Math.max(0, (j.valorTotalCents || 0) - (j.valorPagoCents || 0)) / 100;
+  if (!pixSettingsLoaded) await loadPixSettings();
   if (!pixSettings.chave) {
     alert("Cadastra tua chave Pix no painel Cobrança Pix, logo abaixo da lista de trabalhos.");
     $("#pix-chave")?.focus();
