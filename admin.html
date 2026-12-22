@@ -81,6 +81,7 @@
     <button type="button" class="tab active" data-tab="catalogo">Catálogo</button>
     <button type="button" class="tab" data-tab="pedidos">Pedidos<span class="count" id="orders-count" hidden>0</span></button>
     <button type="button" class="tab" data-tab="impressoes">Impressões</button>
+    <button type="button" class="tab" data-tab="calculadora">🧮 Calculadora</button>
   </div>
   <div id="tab-catalogo">
 
@@ -264,6 +265,79 @@
       </div>
       <button class="btn btn-secondary btn-small" id="jobs-import-btn" type="button">Importar JSON colado</button>
       <p id="jobs-backup-feedback" role="status"></p>
+    </section>
+  </div>
+
+  <div id="tab-calculadora" hidden>
+    <section class="panel">
+      <h2>🧮 Calculadora de preço 3D</h2>
+      <p class="muted">Mesma lógica da calculadora do Painel Estratégico, agora dentro do admin.
+      Os parâmetros fixos (energia, desgaste, hora técnica) ficam salvos neste aparelho.</p>
+      <h3>Material e impressão</h3>
+      <div class="form-grid">
+        <div class="field"><label for="c-peso">Peso da peça (g)</label>
+          <input id="c-peso" type="number" min="0" step="0.1" value="0" inputmode="decimal"></div>
+        <div class="field"><label for="c-filamento">Preço do filamento (R$/kg)</label>
+          <input id="c-filamento" type="number" min="0" step="0.01" value="129" inputmode="decimal"></div>
+        <div class="field"><label for="c-horas">Tempo de impressão — horas</label>
+          <input id="c-horas" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
+        <div class="field"><label for="c-minutos">Tempo de impressão — minutos</label>
+          <input id="c-minutos" type="number" min="0" step="1" value="0" inputmode="numeric">
+          <small class="field-hint">Preencha separado: 2h e 30min = 2,5 horas no cálculo.</small></div>
+        <div class="field"><label for="c-margem">Margem de lucro (%)</label>
+          <input id="c-margem" type="number" min="0" step="1" value="200" inputmode="decimal"></div>
+      </div>
+      <h3>Energia e desgaste (A1)</h3>
+      <div class="form-grid">
+        <div class="field"><label for="c-consumo">Consumo (W)</label>
+          <input id="c-consumo" type="number" min="0" step="1" value="150" inputmode="decimal"></div>
+        <div class="field"><label for="c-tarifa">Tarifa (R$/kWh)</label>
+          <input id="c-tarifa" type="number" min="0" step="0.01" value="1.05" inputmode="decimal"></div>
+        <div class="field"><label for="c-impressora">Valor da impressora (R$)</label>
+          <input id="c-impressora" type="number" min="0" step="0.01" value="5000" inputmode="decimal"></div>
+        <div class="field"><label for="c-manutencao">Fundo de manutenção (R$)</label>
+          <input id="c-manutencao" type="number" min="0" step="0.01" value="900" inputmode="decimal"></div>
+        <div class="field"><label for="c-vidautil">Vida útil (horas)</label>
+          <input id="c-vidautil" type="number" min="1" step="1" value="5000" inputmode="numeric"></div>
+      </div>
+      <h3>Mão de obra e acabamento</h3>
+      <div class="form-grid">
+        <div class="field"><label for="c-manual">Tempo manual (minutos)</label>
+          <input id="c-manual" type="number" min="0" step="1" value="0" inputmode="numeric">
+          <small class="field-hint">Fatiamento, limpeza, embalagem.</small></div>
+        <div class="field"><label for="c-horatecnica">Valor hora técnica (R$/h)</label>
+          <input id="c-horatecnica" type="number" min="0" step="0.01" value="15" inputmode="decimal"></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Resumo do projeto</h2>
+      <div class="calc-rows">
+        <div><span>Filamento</span><strong id="r-filamento">R$ 0,00</strong></div>
+        <div><span>+ Energia elétrica</span><strong id="r-energia">R$ 0,00</strong></div>
+        <div><span>+ Desgaste da máquina</span><strong id="r-desgaste">R$ 0,00</strong></div>
+        <div class="calc-total"><span>Custo total de produção</span><strong id="r-custo">R$ 0,00</strong></div>
+        <div><span>+ Lucro projetado</span><strong id="r-lucro">R$ 0,00</strong></div>
+        <div><span>+ Mão de obra</span><strong id="r-mao">R$ 0,00</strong></div>
+        <div class="calc-final"><span>Preço final sugerido</span><strong id="r-final">R$ 0,00</strong></div>
+      </div>
+      <div class="row-actions" style="margin-top:1rem">
+        <button class="btn btn-cta" type="button" id="calc-copy">Copiar resumo</button>
+        <button class="btn btn-secondary" type="button" id="calc-reset">Zerar peça</button>
+      </div>
+      <p id="calc-feedback" role="status"></p>
+      <details style="margin-top:1rem">
+        <summary><strong>Entenda os cálculos</strong></summary>
+        <ul class="muted" style="line-height:1.7">
+          <li>Tempo de impressão (h) = (horas × 60 + minutos) ÷ 60</li>
+          <li>Material = (peso em g ÷ 1000) × preço do filamento (R$/kg)</li>
+          <li>Energia = (consumo em W ÷ 1000) × tempo (h) × tarifa (R$/kWh)</li>
+          <li>Desgaste = ((valor da impressora + fundo de manutenção) ÷ vida útil em h) × tempo (h)</li>
+          <li>Custo de produção = material + energia + desgaste</li>
+          <li>Lucro = custo de produção × margem % (não incide sobre a mão de obra)</li>
+          <li>Mão de obra = (tempo manual em min ÷ 60) × valor hora técnica</li>
+          <li>Preço final = custo + lucro + mão de obra</li>
+        </ul>
+      </details>
     </section>
   </div>
   </div>

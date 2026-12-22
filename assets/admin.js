@@ -792,3 +792,55 @@ $("#jobs-import-file").addEventListener("change", async e => {
   catch(err) { $("#jobs-backup-feedback").textContent = "Arquivo inválido: " + err.message; }
   e.target.value = "";
 });
+
+
+// ---- Calculadora de preço 3D (mesma lógica do Painel Estratégico) ----
+(function initCalculadora() {
+  const ids = ["peso","filamento","horas","minutos","margem","consumo","tarifa",
+               "impressora","manutencao","vidautil","manual","horatecnica"];
+  const fixos = ["filamento","margem","consumo","tarifa","impressora","manutencao","vidautil","horatecnica"];
+  const el = id => document.getElementById("c-" + id);
+  if (!el("peso")) return;
+  const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const num = id => Math.max(0, parseFloat(String(el(id).value).replace(",", ".")) || 0);
+  try {
+    const saved = JSON.parse(localStorage.getItem("lootbox-calc") || "{}");
+    fixos.forEach(id => { if (saved[id] != null) el(id).value = saved[id]; });
+  } catch (e) { /* sem persistência, segue com padrões */ }
+  let resumo = "";
+  function calcular() {
+    const tempoH = (num("horas") * 60 + num("minutos")) / 60;
+    const material = (num("peso") / 1000) * num("filamento");
+    const energia = (num("consumo") / 1000) * tempoH * num("tarifa");
+    const vidaUtil = num("vidautil") || 1;
+    const desgaste = ((num("impressora") + num("manutencao")) / vidaUtil) * tempoH;
+    const custo = material + energia + desgaste;
+    const lucro = custo * (num("margem") / 100);
+    const mao = (num("manual") / 60) * num("horatecnica");
+    const final = custo + lucro + mao;
+    const set = (id, v) => { document.getElementById(id).textContent = brl(v); };
+    set("r-filamento", material); set("r-energia", energia); set("r-desgaste", desgaste);
+    set("r-custo", custo); set("r-lucro", lucro); set("r-mao", mao); set("r-final", final);
+    resumo = "🧮 Orçamento Loot Box 3D\n" +
+      "Filamento: " + brl(material) + "\nEnergia: " + brl(energia) +
+      "\nDesgaste: " + brl(desgaste) + "\nCusto de produção: " + brl(custo) +
+      "\nLucro: " + brl(lucro) + "\nMão de obra: " + brl(mao) +
+      "\nPreço final sugerido: " + brl(final);
+    try {
+      const save = {};
+      fixos.forEach(id => { save[id] = el(id).value; });
+      localStorage.setItem("lootbox-calc", JSON.stringify(save));
+    } catch (e) { /* ignora */ }
+  }
+  ids.forEach(id => el(id).addEventListener("input", calcular));
+  document.getElementById("calc-reset").addEventListener("click", () => {
+    ["peso","horas","minutos","manual"].forEach(id => { el(id).value = 0; });
+    calcular();
+  });
+  document.getElementById("calc-copy").addEventListener("click", async () => {
+    const fb = document.getElementById("calc-feedback");
+    try { await navigator.clipboard.writeText(resumo); fb.textContent = "Resumo copiado ✓"; }
+    catch (e) { fb.textContent = "Não consegui copiar automaticamente neste navegador."; }
+  });
+  calcular();
+})();

@@ -181,3 +181,13 @@ select.status-select option{color:#0F172A}
 .admin-search .search-clear:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
 
 .card-insta[hidden]{display:none}
+
+.calc-rows{display:grid;gap:.45rem}
+.calc-rows div{display:flex;justify-content:space-between;gap:1rem;padding:.55rem .9rem;border-radius:12px;background:rgba(255,255,255,.05)}
+.calc-rows span{font-weight:800;color:var(--muted)}
+.calc-rows strong{font-variant-numeric:tabular-nums}
+.calc-rows .calc-total{border:1px solid rgba(6,182,212,.55)}
+.calc-rows .calc-total span{color:#fff}
+.calc-rows .calc-final{background:linear-gradient(90deg,rgba(124,58,237,.45),rgba(6,182,212,.35));border:1px solid rgba(250,204,21,.6)}
+.calc-rows .calc-final span{color:#fff;font-family:Fredoka,sans-serif;font-size:1.05rem}
+.calc-rows .calc-final strong{font-family:Fredoka,sans-serif;font-size:1.5rem;color:var(--amarelo)}
