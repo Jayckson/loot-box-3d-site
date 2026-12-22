@@ -74,8 +74,7 @@ async function carregar() {
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
     titulo.textContent = j.produto + (j.quantidade > 1 ? " × " + j.quantidade : "");
-    sub.textContent = (j.cliente ? "Oi, " + j.cliente + "! " : "") +
-      [j.material, j.cor].filter(Boolean).join(" · ");
+    sub.textContent = j.cliente ? "Oi, " + j.cliente + "!" : "";
     const atual = Math.max(0, PASSOS.findIndex(([s]) => s === j.status));
     const tl = document.querySelector("#track-timeline");
     tl.hidden = false;
