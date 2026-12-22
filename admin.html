@@ -255,10 +255,11 @@
       <h2 id="pix-title">💠 Cobrança Pix</h2>
       <p class="muted">Cadastra tua chave Pix uma vez: em cada trabalho com valor em aberto aparece o botão <strong>Pix QR</strong>, que gera o Pix copia e cola e o QR code com o valor que falta pagar. Fica salvo no servidor pra ti e pra Elba.</p>
       <div class="form-grid">
-        <div><label for="pix-chave">Chave Pix</label><input id="pix-chave" type="text" placeholder="e-mail, telefone, CPF/CNPJ ou chave aleatória" autocomplete="off"></div>
-        <div><label for="pix-nome">Nome do recebedor</label><input id="pix-nome" type="text" maxlength="25" placeholder="Ex.: Jayckson Amorim" autocomplete="off"></div>
-        <div><label for="pix-cidade">Cidade</label><input id="pix-cidade" type="text" maxlength="15" placeholder="Fortaleza" autocomplete="off"></div>
+        <div class="field"><label for="pix-chave">Chave Pix</label><input id="pix-chave" type="text" placeholder="e-mail, telefone, CPF/CNPJ ou chave aleatória" autocomplete="off"></div>
+        <div class="field"><label for="pix-nome">Nome do recebedor</label><input id="pix-nome" type="text" maxlength="60" placeholder="Ex.: Jayckson Amorim" autocomplete="off"></div>
+        <div class="field"><label for="pix-cidade">Cidade</label><input id="pix-cidade" type="text" maxlength="30" placeholder="Fortaleza" autocomplete="off"></div>
       </div>
+      <p class="muted">No código Pix, o Banco Central limita o nome do recebedor a 25 caracteres e a cidade a 15 — se passares disso, o código usa só o começo (ex.: “JAYCKSON SARAIVA DE AMORI”). O pagamento cai na chave do mesmo jeito.</p>
       <p id="pix-feedback" role="status"></p>
     </section>
     <section class="panel">
