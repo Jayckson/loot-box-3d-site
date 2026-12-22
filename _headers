@@ -1,6 +1,6 @@
 /admin.html
   X-Robots-Tag: noindex, nofollow
 /assets/*
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=300, must-revalidate
 /data/*
   Cache-Control: public, max-age=300
