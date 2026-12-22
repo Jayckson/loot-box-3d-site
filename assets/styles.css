@@ -197,3 +197,56 @@ select.status-select option{color:#0F172A}
 .modal-card{background:var(--card,#1E293B);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:1.4rem;max-width:min(480px,94vw);width:100%;max-height:92vh;overflow:auto}
 .modal-card textarea{width:100%}
 #pix-qr svg{width:min(280px,80vw);height:auto;background:#fff;border-radius:12px;padding:8px}
+
+/* Orçamentos (admin): itens dinâmicos */
+.orc-item{border:1px solid rgba(255,255,255,.14);border-left:6px solid var(--roxo);
+  border-radius:14px;padding:1rem;margin-bottom:1rem;background:rgba(255,255,255,.04)}
+.orc-item-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.6rem}
+.orc-item-head strong{font-family:Fredoka,sans-serif}
+.orc-item-subtotal{font-weight:900;color:var(--amarelo);white-space:nowrap}
+.orc-item .image-preview img{max-width:120px;max-height:120px}
+
+/* Orçamento imprimível (PDF pelo navegador): fundo claro, marca nos detalhes */
+#orcamento-print{display:none}
+.orc-doc{font-family:"Nunito Sans",system-ui,sans-serif;color:#0F172A;background:#fff;
+  max-width:190mm;margin:0 auto}
+.orc-doc-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;
+  border-bottom:4px solid var(--roxo);padding-bottom:.8rem;margin-bottom:1rem}
+.orc-doc-brand{display:flex;align-items:center;gap:.8rem}
+.orc-doc-brand img{height:64px;width:auto}
+.orc-doc-brand h1{font-size:1.55rem;margin:0;color:#0F172A}
+.orc-doc-brand p{margin:.15rem 0 0;color:#475569;font-weight:700}
+.orc-doc-meta{text-align:right;font-weight:800;color:#334155}
+.orc-doc-meta strong{color:var(--roxo);font-family:Fredoka,sans-serif;font-size:1.25rem}
+.orc-doc-client{background:#F1F5F9;border-left:6px solid var(--ciano);border-radius:10px;
+  padding:.7rem 1rem;margin-bottom:1rem}
+.orc-doc-client span{display:block;text-transform:uppercase;letter-spacing:.1em;
+  font-size:.72rem;font-weight:900;color:#0369A1}
+.orc-doc-client strong{font-size:1.15rem}
+.orc-doc table{width:100%;border-collapse:collapse;font-size:.95rem}
+.orc-doc th{background:linear-gradient(90deg,var(--roxo),#0369A1);color:#fff;
+  text-align:left;padding:.55rem .6rem}
+.orc-doc td{border-bottom:1px solid #E2E8F0;padding:.6rem;vertical-align:top;color:#0F172A}
+.orc-doc .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.orc-doc th.num{text-align:right}
+.orc-doc-item{display:flex;gap:.8rem;align-items:flex-start}
+.orc-doc-item img{width:76px;height:76px;object-fit:cover;border-radius:10px;
+  border:2px solid #E2E8F0;flex:none}
+.orc-doc-item strong{display:block;font-size:1.02rem}
+.orc-doc-item small{color:#475569;line-height:1.5}
+.orc-doc-totals{margin:1rem 0 0 auto;width:min(320px,100%)}
+.orc-doc-totals div{display:flex;justify-content:space-between;padding:.4rem .2rem;font-weight:800}
+.orc-doc-totals .orc-doc-total{background:var(--amarelo);border-radius:10px;
+  padding:.65rem .8rem;font-family:Fredoka,sans-serif;font-size:1.2rem;margin-top:.4rem}
+.orc-doc-obs{white-space:pre-line;background:#FFFBEB;border:1px solid #FDE68A;
+  border-radius:10px;padding:.7rem 1rem;margin-top:1rem}
+.orc-doc-foot{border-top:3px solid var(--ciano);margin-top:1.4rem;padding-top:.7rem;
+  color:#475569;font-weight:700;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff !important}
+  body.printing-orcamento > *:not(#orcamento-print){display:none !important}
+  body.printing-orcamento #orcamento-print{display:block !important}
+  .orc-doc{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .orc-doc tr{break-inside:avoid}
+}

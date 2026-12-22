@@ -360,6 +360,7 @@ async function enterAdmin(label){
   await load();
   loadOrders();
   loadJobs();
+  loadOrcamentos();
   // Calculadora e Pix leem /api/settings: antes do login a leitura dá 401,
   // então relê agora que há sessão (senão aparelho novo mostra vazio/padrão
   // e o primeiro toque salvaria por cima do que já está no servidor).
@@ -495,7 +496,7 @@ const fmtDate = iso => iso ? new Date(iso).toLocaleString("pt-BR",
 // Abas
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
-  ["catalogo","pedidos","impressoes","calculadora"].forEach(name =>
+  ["catalogo","pedidos","impressoes","orcamentos","calculadora"].forEach(name =>
     $("#tab-" + name).hidden = name !== t.dataset.tab);
 });
 function showTab(name){
@@ -1025,3 +1026,368 @@ $("#pix-copy")?.addEventListener("click", async () => {
   }
 });
 loadPixSettings();
+
+// ---- Orçamentos (CRUD + PDF imprimível) ----
+let orcamentos = [];
+let orcFilter = "", orcSearch = "", orcPage = 1;
+const ORC_STATUS = ["rascunho", "enviado", "aprovado", "recusado"];
+const orcNumero = o => "#" + String(o.numero || 0).padStart(3, "0");
+const orcToCents = v => Math.max(0, Math.round((Number(String(v ?? "").replace(",", ".")) || 0) * 100));
+function orcTotals(o){
+  const subtotal = (o.itens || []).reduce((s, i) =>
+    s + (i.quantidade || 1) * (i.valorUnitarioCents || 0), 0);
+  const desconto = Math.min(subtotal, o.descontoCents || 0);
+  return {subtotal, desconto, total: subtotal - desconto};
+}
+function orcValidade(o){
+  if (o.validadeData) return o.validadeData.split("-").reverse().join("/");
+  if (o.validadeDias > 0 && o.createdAt) {
+    const d = new Date(o.createdAt);
+    d.setDate(d.getDate() + o.validadeDias);
+    return d.toLocaleDateString("pt-BR");
+  }
+  return "";
+}
+async function loadOrcamentos(){
+  try {
+    const r = await fetch("/api/orcamentos", {headers: authHeaders()});
+    if (r.status === 401) { sessionExpired(); orcamentos = []; renderOrcamentos(); return; }
+    if (!r.ok) throw new Error(r.status);
+    orcamentos = (await r.json()).orcamentos || [];
+  } catch(e) {
+    $("#orc-feedback").textContent = "Não consegui carregar os orçamentos do servidor.";
+    orcamentos = [];
+  }
+  renderOrcamentos();
+}
+async function persistOrcamentos(okMsg){
+  try {
+    const r = await fetch("/api/orcamentos", {method: "PUT", headers: authHeaders(),
+      body: JSON.stringify({orcamentos})});
+    if (r.status === 401) { sessionExpired(); renderOrcamentos(); return false; }
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json().catch(() => null);
+    if (data && Array.isArray(data.orcamentos)) orcamentos = data.orcamentos;
+    $("#orc-feedback").textContent = okMsg || "Orçamentos salvos no servidor.";
+  } catch(e) {
+    $("#orc-feedback").textContent = "Não consegui salvar os orçamentos. Tente de novo.";
+    renderOrcamentos();
+    return false;
+  }
+  renderOrcamentos();
+  return true;
+}
+function orcItemRow(item = {}){
+  const div = document.createElement("div");
+  div.className = "orc-item";
+  div.innerHTML = `
+    <div class="orc-item-head"><strong>Item</strong>
+      <span class="orc-item-subtotal">R$ 0,00</span></div>
+    <div class="form-grid">
+      <div class="field"><label>Produto *</label>
+        <input class="oi-produto" required placeholder="Ex.: Árvore de Natal — Porta-retrato"></div>
+      <div class="field"><label>Tamanho (L × C × A)</label>
+        <input class="oi-tamanho" placeholder="Ex.: 80 × 60 × 100 mm"></div>
+      <div class="field"><label>Material</label>
+        <input class="oi-material" placeholder="Ex.: PLA Premium"></div>
+      <div class="field"><label>Resolução</label>
+        <input class="oi-resolucao" placeholder="Ex.: 0,2 mm"></div>
+      <div class="field"><label>Quantidade</label>
+        <input class="oi-quantidade" type="number" min="1" step="1" value="1"></div>
+      <div class="field"><label>Valor unitário (R$)</label>
+        <input class="oi-valor" type="number" min="0" step="0.01" placeholder="0,00"></div>
+    </div>
+    <div class="field"><label>Imagem do item (URL, opcional)</label>
+      <input class="oi-imagem" type="url" placeholder="Cole o link da imagem ou do Google Drive">
+      <small class="field-hint">Link do Drive é convertido automaticamente; a imagem precisa estar compartilhada como “Qualquer pessoa com o link”.</small>
+      <small class="oi-imagem-feedback field-feedback" role="status"></small>
+      <div class="image-preview oi-preview" hidden><img alt="Pré-visualização do item"></div>
+    </div>
+    <button type="button" class="btn btn-danger btn-small oi-remove">Remover item</button>`;
+  div.querySelector(".oi-produto").value = item.produto || "";
+  div.querySelector(".oi-tamanho").value = item.tamanho || "";
+  div.querySelector(".oi-material").value = item.material || "";
+  div.querySelector(".oi-resolucao").value = item.resolucao || "";
+  div.querySelector(".oi-quantidade").value = item.quantidade || 1;
+  div.querySelector(".oi-valor").value =
+    item.valorUnitarioCents ? (item.valorUnitarioCents / 100).toFixed(2) : "";
+  div.querySelector(".oi-imagem").value = item.imagem || "";
+  const imgInput = div.querySelector(".oi-imagem");
+  const preview = () => {
+    const url = imgInput.value.trim();
+    const box = div.querySelector(".oi-preview");
+    box.hidden = !/^https?:\/\//i.test(url);
+    if (!box.hidden) box.querySelector("img").src = url;
+  };
+  const convert = () => {
+    const converted = driveImageUrl(imgInput.value);
+    if (converted) {
+      imgInput.value = converted;
+      div.querySelector(".oi-imagem-feedback").textContent = "Link do Drive convertido ✓";
+    }
+    preview();
+  };
+  imgInput.addEventListener("paste", () => setTimeout(convert, 0));
+  imgInput.addEventListener("change", convert);
+  imgInput.addEventListener("blur", convert);
+  div.querySelector(".oi-remove").onclick = () => {
+    if (document.querySelectorAll(".orc-item").length <= 1) {
+      $("#orc-form-feedback").textContent = "O orçamento precisa de pelo menos um item.";
+      return;
+    }
+    div.remove();
+    renumberOrcItems();
+    updateOrcTotals();
+  };
+  div.addEventListener("input", updateOrcTotals);
+  preview();
+  return div;
+}
+function renumberOrcItems(){
+  document.querySelectorAll(".orc-item .orc-item-head strong")
+    .forEach((el, i) => el.textContent = "Item " + (i + 1));
+}
+function readOrcItems(){
+  return [...document.querySelectorAll(".orc-item")].map(div => ({
+    produto: div.querySelector(".oi-produto").value.trim(),
+    tamanho: div.querySelector(".oi-tamanho").value.trim(),
+    material: div.querySelector(".oi-material").value.trim(),
+    resolucao: div.querySelector(".oi-resolucao").value.trim(),
+    quantidade: Math.max(1, parseInt(div.querySelector(".oi-quantidade").value, 10) || 1),
+    valorUnitarioCents: orcToCents(div.querySelector(".oi-valor").value),
+    imagem: driveImageUrl(div.querySelector(".oi-imagem").value) ||
+      div.querySelector(".oi-imagem").value.trim()
+  })).filter(i => i.produto);
+}
+function updateOrcTotals(){
+  let subtotal = 0;
+  document.querySelectorAll(".orc-item").forEach(div => {
+    const qtd = Math.max(1, parseInt(div.querySelector(".oi-quantidade").value, 10) || 1);
+    const sub = qtd * orcToCents(div.querySelector(".oi-valor").value);
+    subtotal += sub;
+    div.querySelector(".orc-item-subtotal").textContent = money(sub / 100);
+  });
+  const desconto = Math.min(subtotal, orcToCents($("#o-desconto").value));
+  $("#o-subtotal").textContent = money(subtotal / 100);
+  $("#o-desconto-view").textContent = desconto ? "− " + money(desconto / 100) : money(0);
+  $("#o-total").textContent = money((subtotal - desconto) / 100);
+}
+function resetOrcForm(){
+  $("#orc-form").reset();
+  $("#o-id").value = "";
+  $("#o-validade-dias").value = 7;
+  $("#orc-itens").innerHTML = "";
+  $("#orc-itens").appendChild(orcItemRow());
+  renumberOrcItems();
+  $("#orc-form-title").textContent = "Novo orçamento";
+  $("#orc-cancel").hidden = true;
+  $("#orc-form-feedback").textContent = "";
+  updateOrcTotals();
+}
+function editOrcamento(i){
+  const o = orcamentos[i]; if (!o) return;
+  $("#o-id").value = o.id || "";
+  $("#o-cliente").value = o.cliente || "";
+  $("#o-telefone").value = o.telefone || "";
+  $("#o-status").value = o.status || "rascunho";
+  $("#o-validade-dias").value = o.validadeDias ?? 7;
+  $("#o-validade-data").value = o.validadeData || "";
+  $("#o-desconto").value = o.descontoCents ? (o.descontoCents / 100).toFixed(2) : "";
+  $("#o-obs").value = o.observacoes || "";
+  $("#orc-itens").innerHTML = "";
+  (o.itens && o.itens.length ? o.itens : [{}])
+    .forEach(item => $("#orc-itens").appendChild(orcItemRow(item)));
+  renumberOrcItems();
+  $("#orc-form-title").textContent = `Editar orçamento ${orcNumero(o)} — ${o.cliente}`;
+  $("#orc-cancel").hidden = false;
+  updateOrcTotals();
+  $("#orc-form").scrollIntoView({behavior: "smooth"});
+}
+function renderOrcamentos(){
+  const visible = orcamentos.map((o, i) => ({o, i}))
+    .filter(({o}) => (!orcFilter || o.status === orcFilter) &&
+      matchesSearch(orcSearch,
+        [o.cliente, orcNumero(o), ...(o.itens || []).map(i => i.produto)],
+        [o.telefone]));
+  $("#orc-count").textContent = (orcFilter || orcSearch)
+    ? `${visible.length} de ${orcamentos.length}` : orcamentos.length;
+  const empty = $("#orc-empty");
+  empty.hidden = visible.length > 0;
+  empty.textContent = orcSearch
+    ? `Nenhum orçamento encontrado para "${orcSearch}".`
+    : orcFilter ? "Nenhum orçamento com esse status." : "Nenhum orçamento ainda.";
+  const pg = paginate(visible, orcPage);
+  orcPage = pg.page;
+  renderPagination("#orc-pagination", pg, "dos orçamentos",
+    p => { orcPage = p; renderOrcamentos(); });
+  $("#orc-rows").innerHTML = pg.items.map(({o, i}) => {
+    const {total} = orcTotals(o);
+    const wa = waDigits(o.telefone);
+    const validade = orcValidade(o);
+    const msg = `Oi, ${String(o.cliente || "").split(" ")[0]}! 🎮 Aqui é da Loot Box 3D.\n` +
+      `Segue o orçamento ${orcNumero(o)} no valor de ${money(total / 100)}.` +
+      (validade ? `\nValidade: até ${validade}.` : "") +
+      `\nQualquer dúvida, é só chamar!`;
+    return `<tr>
+      <td><strong>${orcNumero(o)} — ${esc(o.cliente)}</strong><br>
+        <span class="muted">${(o.itens || []).map(it => esc(it.produto)).join(" · ")}</span>
+        ${o.createdAt ? `<br><span class="muted">${fmtDate(o.createdAt)}</span>` : ""}
+        ${validade ? `<br><span class="muted">Validade: ${validade}</span>` : ""}</td>
+      <td><select class="status-select" data-orc-status="${i}" aria-label="Status do orçamento">
+        ${ORC_STATUS.map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+      </select></td>
+      <td><strong>${money(total / 100)}</strong></td>
+      <td><div class="row-actions">
+        <button type="button" class="btn btn-cta btn-small" data-orc-pdf="${i}">📄 Gerar PDF</button>
+        ${wa ? `<a class="btn btn-secondary btn-small" target="_blank" rel="noopener"
+          href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ""}
+        <button type="button" class="btn btn-secondary btn-small" data-orc-edit="${i}">Editar</button>
+        <button type="button" class="btn btn-secondary btn-small" data-orc-dup="${i}">Duplicar</button>
+        <button type="button" class="btn btn-danger btn-small" data-orc-del="${i}">Excluir</button>
+      </div></td></tr>`;
+  }).join("");
+  document.querySelectorAll("[data-orc-status]").forEach(sel =>
+    sel.onchange = async () => {
+      orcamentos[+sel.dataset.orcStatus].status = sel.value;
+      await persistOrcamentos("Status do orçamento salvo.");
+    });
+  document.querySelectorAll("[data-orc-edit]").forEach(b =>
+    b.onclick = () => editOrcamento(+b.dataset.orcEdit));
+  document.querySelectorAll("[data-orc-pdf]").forEach(b =>
+    b.onclick = () => printOrcamento(orcamentos[+b.dataset.orcPdf]));
+  document.querySelectorAll("[data-orc-dup]").forEach(b => b.onclick = async () => {
+    const o = orcamentos[+b.dataset.orcDup];
+    const copy = JSON.parse(JSON.stringify(o));
+    copy.id = "orc-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    copy.numero = null; // servidor atribui o próximo número
+    copy.status = "rascunho";
+    copy.createdAt = new Date().toISOString();
+    orcamentos.unshift(copy);
+    orcPage = 1;
+    await persistOrcamentos("Orçamento duplicado como rascunho (novo número).");
+  });
+  document.querySelectorAll("[data-orc-del]").forEach(b => b.onclick = async () => {
+    const o = orcamentos[+b.dataset.orcDel];
+    if (!confirm(`Excluir o orçamento ${orcNumero(o)} de ${o.cliente}?`)) return;
+    orcamentos.splice(+b.dataset.orcDel, 1);
+    await persistOrcamentos("Orçamento excluído.");
+  });
+}
+async function printOrcamento(o){
+  if (!o) return;
+  const {subtotal, desconto, total} = orcTotals(o);
+  const validade = orcValidade(o);
+  const data = o.createdAt
+    ? new Date(o.createdAt).toLocaleDateString("pt-BR")
+    : new Date().toLocaleDateString("pt-BR");
+  const rows = (o.itens || []).map(it => {
+    const detalhes = [
+      it.tamanho ? `Tamanho: ${esc(it.tamanho)}` : "",
+      it.material ? `Material: ${esc(it.material)}` : "",
+      it.resolucao ? `Resolução: ${esc(it.resolucao)}` : ""
+    ].filter(Boolean).join("<br>");
+    return `<tr>
+      <td><div class="orc-doc-item">
+        ${it.imagem ? `<img src="${esc(it.imagem)}" alt="">` : ""}
+        <div><strong>${esc(it.produto)}</strong>${detalhes ? `<small>${detalhes}</small>` : ""}</div>
+      </div></td>
+      <td class="num">${it.quantidade}</td>
+      <td class="num">${money((it.valorUnitarioCents || 0) / 100)}</td>
+      <td class="num"><strong>${money(((it.quantidade || 1) * (it.valorUnitarioCents || 0)) / 100)}</strong></td>
+    </tr>`;
+  }).join("");
+  const box = $("#orcamento-print");
+  box.innerHTML = `<article class="orc-doc">
+    <header class="orc-doc-head">
+      <div class="orc-doc-brand">
+        <img src="assets/logo-header.svg" alt="Loot Box 3D">
+        <div><h1>Loot Box 3D</h1><p>Orçamento de impressão 3D</p></div>
+      </div>
+      <div class="orc-doc-meta">Orçamento <strong>${orcNumero(o)}</strong><br>Data: ${data}
+        ${validade ? `<br>Validade: até ${validade}` : ""}</div>
+    </header>
+    <div class="orc-doc-client"><span>Cliente</span><strong>${esc(o.cliente)}</strong></div>
+    <table>
+      <thead><tr><th>Produto</th><th class="num">Qtd.</th>
+        <th class="num">Valor unit.</th><th class="num">Subtotal</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="orc-doc-totals">
+      <div><span>Subtotal</span><span>${money(subtotal / 100)}</span></div>
+      ${desconto ? `<div><span>Desconto</span><span>− ${money(desconto / 100)}</span></div>` : ""}
+      <div class="orc-doc-total"><span>Total</span><span>${money(total / 100)}</span></div>
+    </div>
+    ${o.observacoes ? `<div class="orc-doc-obs"><strong>Observações</strong><br>${esc(o.observacoes)}</div>` : ""}
+    <footer class="orc-doc-foot">
+      <span>📧 contato@lootbox3d.com.br</span>
+      <span>📷 @lootbox3d_</span>
+      <span>🌐 lootbox3d.com.br</span>
+    </footer>
+  </article>`;
+  // Espera as imagens carregarem (máx. 3s) para não imprimir sem foto.
+  await Promise.race([
+    Promise.all([...box.querySelectorAll("img")].map(img =>
+      img.complete ? Promise.resolve()
+        : new Promise(res => { img.onload = img.onerror = res; }))),
+    new Promise(res => setTimeout(res, 3000))
+  ]);
+  document.body.classList.add("printing-orcamento");
+  box.hidden = false;
+  const cleanup = () => {
+    document.body.classList.remove("printing-orcamento");
+    box.hidden = true;
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+  window.print();
+}
+$("#orc-add-item").onclick = () => {
+  $("#orc-itens").appendChild(orcItemRow());
+  renumberOrcItems();
+  updateOrcTotals();
+};
+$("#o-desconto").addEventListener("input", updateOrcTotals);
+$("#orc-cancel").onclick = resetOrcForm;
+$("#orc-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const itens = readOrcItems();
+  if (!itens.length) {
+    $("#orc-form-feedback").textContent = "Adicione pelo menos um item com produto.";
+    return;
+  }
+  const orc = {
+    id: $("#o-id").value ||
+      "orc-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    cliente: $("#o-cliente").value.trim(),
+    telefone: $("#o-telefone").value.trim(),
+    status: $("#o-status").value,
+    itens,
+    descontoCents: orcToCents($("#o-desconto").value),
+    validadeDias: Math.max(0, parseInt($("#o-validade-dias").value, 10) || 0),
+    validadeData: $("#o-validade-data").value || null,
+    observacoes: $("#o-obs").value.trim(),
+    createdAt: new Date().toISOString()
+  };
+  const idx = orcamentos.findIndex(o => o.id === orc.id);
+  if (idx >= 0) {
+    orc.numero = orcamentos[idx].numero;
+    orc.createdAt = orcamentos[idx].createdAt;
+    orcamentos[idx] = orc;
+  } else {
+    orcamentos.unshift(orc);
+    orcPage = 1; orcFilter = ""; $("#orc-filter").value = "";
+    orcSearch = ""; clearSearch("#orc-search");
+  }
+  $("#orc-form-feedback").textContent = "Salvando…";
+  if (await persistOrcamentos(idx >= 0
+      ? `Orçamento ${orcNumero(orcamentos.find(o => o.id === orc.id) || orc)} atualizado.`
+      : "Orçamento salvo no servidor.")) {
+    resetOrcForm();
+  } else {
+    $("#orc-form-feedback").textContent = "Não consegui salvar. Confira a conexão e tente de novo.";
+  }
+});
+$("#orc-reload").onclick = loadOrcamentos;
+$("#orc-filter").onchange = e => { orcFilter = e.target.value; orcPage = 1; renderOrcamentos(); };
+bindSearch("#orc-search", v => { orcSearch = v; orcPage = 1; renderOrcamentos(); });
+resetOrcForm();

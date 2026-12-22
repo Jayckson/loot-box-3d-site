@@ -182,3 +182,21 @@ Nubank), copiar cobrança e marcar pago. Os dados ficam no KV (chave
 *Importar JSON* (arquivo) ou cole o JSON de migração no campo próprio.
 Os telefones dos clientes não ficam neste repositório (ele é público);
 o JSON de migração é entregue separadamente ao dono.
+
+## Orçamentos no admin
+
+A aba **📄 Orçamentos** guarda orçamentos livres (sem depender dos
+anúncios do catálogo), com número sequencial (#001, #002…), cliente,
+WhatsApp opcional, um ou mais itens (produto, tamanho L × C × A,
+material, resolução, quantidade, valor unitário e imagem opcional —
+link do Drive é convertido como no catálogo), desconto, validade em
+dias ou data, observações e status (rascunho → enviado → aprovado /
+recusado). Os dados ficam no KV (chave `orcamentos`), protegidos pelo
+login do admin; nada é público.
+
+**Gerar PDF:** na lista, o botão abre a impressão do navegador com um
+documento A4 no padrão da marca (logo, número/data, cliente, tabela de
+itens com imagem, total, validade e contatos) — escolha “Salvar como
+PDF” para enviar ao cliente. Também dá para duplicar um orçamento
+(novo número, volta a rascunho), excluir com confirmação e abrir o
+WhatsApp do cliente com mensagem pronta citando número e total.

@@ -81,6 +81,7 @@
     <button type="button" class="tab active" data-tab="catalogo">Catálogo</button>
     <button type="button" class="tab" data-tab="pedidos">Pedidos<span class="count" id="orders-count" hidden>0</span></button>
     <button type="button" class="tab" data-tab="impressoes">Impressões</button>
+    <button type="button" class="tab" data-tab="orcamentos">📄 Orçamentos</button>
     <button type="button" class="tab" data-tab="calculadora">🧮 Calculadora</button>
   </div>
   <div id="tab-catalogo">
@@ -279,6 +280,79 @@
     </section>
   </div>
 
+
+  <div id="tab-orcamentos" hidden>
+    <section class="panel">
+      <h2 id="orc-form-title">Novo orçamento</h2>
+      <p class="muted">Orçamento livre, sem depender dos anúncios do catálogo. Salve e use
+      <strong>Gerar PDF</strong> na lista para enviar ao cliente.</p>
+      <form id="orc-form">
+        <input type="hidden" id="o-id">
+        <div class="form-grid">
+          <div class="field"><label for="o-cliente">Cliente *</label><input id="o-cliente" required></div>
+          <div class="field"><label for="o-telefone">WhatsApp do cliente</label>
+            <input id="o-telefone" inputmode="tel" placeholder="(85) 99999-9999"></div>
+          <div class="field"><label for="o-status">Status</label>
+            <select id="o-status">
+              <option>rascunho</option><option>enviado</option>
+              <option>aprovado</option><option>recusado</option>
+            </select></div>
+          <div class="field"><label for="o-validade-dias">Validade (dias)</label>
+            <input id="o-validade-dias" type="number" min="0" max="365" step="1" value="7">
+            <small class="field-hint">Contada da data do orçamento. Use 0 para não mostrar validade.</small></div>
+          <div class="field"><label for="o-validade-data">…ou validade até (data)</label>
+            <input id="o-validade-data" type="date">
+            <small class="field-hint">Se preencher a data, ela vale no lugar dos dias.</small></div>
+          <div class="field"><label for="o-desconto">Desconto (R$)</label>
+            <input id="o-desconto" type="number" min="0" step="0.01" placeholder="0,00"></div>
+        </div>
+        <h3>Itens do orçamento</h3>
+        <div id="orc-itens"></div>
+        <div class="row-actions" style="margin:.6rem 0 1rem">
+          <button class="btn btn-secondary btn-small" type="button" id="orc-add-item">+ Adicionar item</button>
+        </div>
+        <div class="calc-rows" aria-live="polite">
+          <div><span>Subtotal</span><strong id="o-subtotal">R$ 0,00</strong></div>
+          <div><span>Desconto</span><strong id="o-desconto-view">R$ 0,00</strong></div>
+          <div class="calc-final"><span>Total do orçamento</span><strong id="o-total">R$ 0,00</strong></div>
+        </div>
+        <div class="field" style="margin-top:1rem"><label for="o-obs">Observações</label>
+          <textarea id="o-obs" rows="3" placeholder="Prazo de produção, forma de pagamento, entrega… (aparece no PDF)"></textarea></div>
+        <div class="row-actions">
+          <button class="btn btn-cta" type="submit">Salvar orçamento</button>
+          <button class="btn btn-secondary" type="button" id="orc-cancel" hidden>Cancelar edição</button>
+        </div>
+        <p id="orc-form-feedback" role="status"></p>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Orçamentos (<span id="orc-count">0</span>)</h2>
+      <div class="filter-row">
+        <div class="admin-search">
+          <label class="sr-only" for="orc-search">Buscar orçamentos</label>
+          <input id="orc-search" type="search" placeholder="🔎 Buscar por cliente, produto ou número…" aria-label="Buscar orçamentos" autocomplete="off">
+          <button class="btn btn-secondary btn-small search-clear" id="orc-search-clear" type="button" hidden aria-label="Limpar busca">✕ Limpar</button>
+        </div>
+        <label for="orc-filter">Filtrar por status</label>
+        <select class="status-select" id="orc-filter">
+          <option value="">Todos</option>
+          <option>rascunho</option><option>enviado</option>
+          <option>aprovado</option><option>recusado</option>
+        </select>
+        <button class="btn btn-secondary btn-small" id="orc-reload" type="button">Recarregar do servidor</button>
+      </div>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Orçamento</th><th>Status</th><th>Total</th><th></th></tr></thead>
+        <tbody id="orc-rows"></tbody>
+      </table>
+      </div>
+      <p id="orc-empty" class="muted" hidden>Nenhum orçamento ainda.</p>
+      <nav id="orc-pagination" class="pagination" aria-label="Paginação dos orçamentos" hidden></nav>
+      <p id="orc-feedback" role="status"></p>
+    </section>
+  </div>
+
   <div id="tab-calculadora" hidden>
     <section class="panel">
       <h2>🧮 Calculadora de preço 3D</h2>
@@ -368,6 +442,7 @@
     <p id="pix-modal-feedback" role="status"></p>
   </div>
 </div>
+<div id="orcamento-print" hidden></div>
 <script src="assets/qrcode.min.js"></script>
 <script src="assets/admin.js"></script>
 </body>
