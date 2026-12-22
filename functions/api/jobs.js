@@ -14,6 +14,8 @@ function sanitizeJob(j) {
   if (!j || typeof j !== "object" || !str(j.cliente, 160) || !str(j.produto, 200)) return null;
   return {
     id: str(j.id, 80) || "job-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    codigo: /^[A-Za-z0-9_-]{6,40}$/.test(j.codigo || "") ? j.codigo
+      : Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6),
     cliente: str(j.cliente, 160),
     telefone: str(j.telefone, 30),
     produto: str(j.produto, 200),

@@ -580,6 +580,7 @@ function renderOrders(){
       quantidade: o.quantity, material: "", cor: "",
       valorTotalCents: 0, valorPagoCents: 0, status: "orçamento",
       prazo: null, linkCobranca: "", observacoes: o.notes || "",
+    codigo: Math.random().toString(36).slice(2,8) + Math.random().toString(36).slice(2,6),
       createdAt: new Date().toISOString()
     });
     o.status = "aprovado";
@@ -676,6 +677,7 @@ function renderJobs(){
         ${falta > 0 ? `<button type="button" class="btn btn-secondary btn-small" data-job-pix="${i}">💠 Pix QR</button>
         <button type="button" class="btn btn-secondary btn-small" data-job-copy="${i}">Copiar cobrança</button>
         <button type="button" class="btn btn-secondary btn-small" data-job-paid="${i}">Marcar pago</button>` : ""}
+        <button type="button" class="btn btn-secondary btn-small" data-job-track="${i}">📍 Acompanhamento</button>
         <button type="button" class="btn btn-secondary btn-small" data-job-edit="${i}">Editar</button>
         <button type="button" class="btn btn-danger btn-small" data-job-del="${i}">Excluir</button>
       </div></td></tr>`;
@@ -684,6 +686,24 @@ function renderJobs(){
     sel.onchange = async () => {
       jobs[+sel.dataset.jobStatus].status = sel.value;
       await persistJobs();
+    });
+  document.querySelectorAll("[data-job-track]").forEach(b =>
+    b.onclick = async () => {
+      const j = jobs[+b.dataset.jobTrack];
+      if (!j.codigo) {
+        j.codigo = Math.random().toString(36).slice(2,8) + Math.random().toString(36).slice(2,6);
+        await persistJobs();
+      }
+      const link = location.origin + "/acompanhar.html?c=" + j.codigo;
+      const msg = `Oi, ${j.cliente.split(" ")[0]}! 🎮 Aqui é da Loot Box 3D.\n` +
+        `Tu podes acompanhar teu pedido (${j.produto}) por este link:\n${link}`;
+      const wa = waDigits(j.telefone);
+      if (wa && confirm("Abrir o WhatsApp do cliente com o link de acompanhamento?\n\nCancelar copia o link.")) {
+        window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, "_blank");
+      } else {
+        try { await navigator.clipboard.writeText(link); } catch (e) {}
+        $("#jobs-feedback").textContent = "Link de acompanhamento copiado: " + link;
+      }
     });
   document.querySelectorAll("[data-job-edit]").forEach(b =>
     b.onclick = () => editJob(+b.dataset.jobEdit));

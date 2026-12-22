@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acompanhar pedido — Loot Box 3D</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+.track-wrap{max-width:640px;margin:0 auto;padding:2rem clamp(1rem,4vw,2rem) 4rem}
+.track-card{background:var(--card);border:1px solid rgba(255,255,255,.12);border-radius:var(--radius);padding:1.6rem}
+.timeline{list-style:none;margin:1.6rem 0;padding:0;display:grid;gap:0}
+.timeline li{position:relative;padding:.55rem 0 .55rem 2.6rem;color:var(--muted);font-weight:700}
+.timeline li::before{content:"";position:absolute;left:.55rem;top:.75rem;width:18px;height:18px;border-radius:50%;
+  border:3px solid rgba(255,255,255,.3);background:transparent;z-index:1}
+.timeline li::after{content:"";position:absolute;left:1.13rem;top:2rem;bottom:-.6rem;width:3px;background:rgba(255,255,255,.15)}
+.timeline li:last-child::after{display:none}
+.timeline li.done{color:#fff}
+.timeline li.done::before{background:var(--ciano);border-color:var(--ciano)}
+.timeline li.done::after{background:var(--ciano)}
+.timeline li.current{color:var(--amarelo);font-size:1.12rem}
+.timeline li.current::before{background:var(--amarelo);border-color:var(--amarelo);box-shadow:0 0 0 6px rgba(250,204,21,.22)}
+.track-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.8rem;margin:1.2rem 0}
+.track-values div{background:rgba(255,255,255,.06);border-radius:14px;padding:.9rem}
+.track-values span{display:block;color:var(--muted);font-size:.85rem;font-weight:800}
+.track-values strong{font-family:Fredoka,sans-serif;font-size:1.25rem}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="/" aria-label="Loot Box 3D — início">
+    <span class="logo-badge"><img src="assets/logo-header.svg" alt="Loot Box 3D" width="256" height="226"></span>
+  </a>
+  <nav>
+    <a href="/#catalogo">Catálogo</a>
+    <a class="nav-cta" href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">@lootbox3d_</a>
+  </nav>
+</header>
+<main class="track-wrap">
+  <div class="track-card" id="track-card">
+    <p class="eyebrow">Acompanhamento do pedido</p>
+    <h1 id="track-title" style="margin:.2rem 0">Carregando…</h1>
+    <p id="track-sub" class="muted"></p>
+    <ol class="timeline" id="track-timeline" hidden></ol>
+    <div class="track-values" id="track-values" hidden></div>
+    <p id="track-prazo" class="muted"></p>
+    <div class="row-actions" style="margin-top:1.2rem">
+      <a class="btn btn-cta btn-small" href="https://www.instagram.com/lootbox3d_/" target="_blank" rel="noopener">Falar com a Loot Box 3D</a>
+      <a class="btn btn-secondary btn-small" href="/">Ver o catálogo</a>
+    </div>
+  </div>
+</main>
+<footer>Loot Box 3D · Peças geek colecionáveis impressas em 3D · Fortaleza</footer>
+<script>
+const PASSOS = [
+  ["orçamento", "📝 Orçamento"],
+  ["fila", "⏳ Na fila de impressão"],
+  ["imprimindo", "🖨️ Imprimindo"],
+  ["pronto", "🎉 Pronto!"],
+  ["entregue", "✅ Entregue"]
+];
+const money = v => v.toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+async function carregar() {
+  const codigo = new URLSearchParams(location.search).get("c") || "";
+  const titulo = document.querySelector("#track-title");
+  const sub = document.querySelector("#track-sub");
+  if (!codigo) { titulo.textContent = "Link incompleto"; sub.textContent = "Confere o link que a gente te mandou no WhatsApp."; return; }
+  try {
+    const r = await fetch("/api/track?c=" + encodeURIComponent(codigo));
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    titulo.textContent = j.produto + (j.quantidade > 1 ? " × " + j.quantidade : "");
+    sub.textContent = (j.cliente ? "Oi, " + j.cliente + "! " : "") +
+      [j.material, j.cor].filter(Boolean).join(" · ");
+    const atual = Math.max(0, PASSOS.findIndex(([s]) => s === j.status));
+    const tl = document.querySelector("#track-timeline");
+    tl.hidden = false;
+    tl.innerHTML = PASSOS.map(([s, rotulo], i) =>
+      `<li class="${i < atual ? "done" : i === atual ? "current" : ""}">${rotulo}${i === atual ? " ← você está aqui" : ""}</li>`).join("");
+    const falta = Math.max(0, j.valorTotalCents - j.valorPagoCents) / 100;
+    const vals = document.querySelector("#track-values");
+    vals.hidden = false;
+    vals.innerHTML =
+      `<div><span>Valor total</span><strong>${money(j.valorTotalCents / 100)}</strong></div>` +
+      `<div><span>Já pago</span><strong>${money(j.valorPagoCents / 100)}</strong></div>` +
+      `<div><span>${falta > 0 ? "Falta pagar" : "Pagamento"}</span><strong>${falta > 0 ? money(falta) : "Quitado ✅"}</strong></div>`;
+    if (j.prazo) {
+      const [a, m, d] = j.prazo.split("-");
+      document.querySelector("#track-prazo").textContent = `📅 Prazo previsto: ${d}/${m}/${a}`;
+    }
+  } catch (e) {
+    titulo.textContent = "Pedido não encontrado";
+    sub.textContent = "Esse link não corresponde a nenhum pedido. Confere o link ou fala com a gente no Instagram.";
+  }
+}
+carregar();
+</script>
+</body>
+</html>
