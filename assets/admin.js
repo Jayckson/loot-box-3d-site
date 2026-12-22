@@ -1333,9 +1333,16 @@ async function printOrcamento(o){
   ]);
   document.body.classList.add("printing-orcamento");
   box.hidden = false;
+  // Nome padrão do PDF: [Produto]-[cliente] (o navegador usa o título da página).
+  const tituloOriginal = document.title;
+  const nomeArquivo = [(o.itens && o.itens[0] && o.itens[0].produto) || "Orcamento", o.cliente || ""]
+    .map(t => String(t).trim().replace(/[\\/:*?"<>|]/g, ""))
+    .filter(Boolean).join("-");
+  document.title = nomeArquivo || tituloOriginal;
   const cleanup = () => {
     document.body.classList.remove("printing-orcamento");
     box.hidden = true;
+    document.title = tituloOriginal;
     window.removeEventListener("afterprint", cleanup);
   };
   window.addEventListener("afterprint", cleanup);
