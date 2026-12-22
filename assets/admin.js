@@ -830,6 +830,12 @@ $("#jobs-import-file").addEventListener("change", async e => {
       const save = {};
       fixos.forEach(id => { save[id] = el(id).value; });
       localStorage.setItem("lootbox-calc", JSON.stringify(save));
+      clearTimeout(window.__calcSaveTimer);
+      window.__calcSaveTimer = setTimeout(() => {
+        fetch("/api/settings", {method: "PUT",
+          headers: {"Content-Type": "application/json", ...(typeof authHeaders === "function" ? authHeaders() : {})},
+          body: JSON.stringify({settings: save})}).catch(() => {});
+      }, 800);
     } catch (e) { /* ignora */ }
   }
   ids.forEach(id => el(id).addEventListener("input", calcular));
@@ -843,4 +849,13 @@ $("#jobs-import-file").addEventListener("change", async e => {
     catch (e) { fb.textContent = "Não consegui copiar automaticamente neste navegador."; }
   });
   calcular();
+  fetch("/api/settings", {headers: typeof authHeaders === "function" ? authHeaders() : {}})
+    .then(r => r.ok ? r.json() : null)
+    .then(data => {
+      const st = data && data.settings;
+      if (!st) return;
+      let mudou = false;
+      fixos.forEach(id => { if (st[id] != null && String(el(id).value) !== String(st[id])) { el(id).value = st[id]; mudou = true; } });
+      if (mudou) calcular();
+    }).catch(() => {});
 })();
