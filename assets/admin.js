@@ -673,7 +673,8 @@ function renderJobs(){
         ${falta > 0 ? `<br><strong>Falta ${money(falta)}</strong>` : `<br><span class="status-pill">Quitado</span>`}</td>
       <td><div class="row-actions">
         ${cobrar}
-        ${falta > 0 ? `<button type="button" class="btn btn-secondary btn-small" data-job-copy="${i}">Copiar cobrança</button>
+        ${falta > 0 ? `<button type="button" class="btn btn-secondary btn-small" data-job-pix="${i}">💠 Pix QR</button>
+        <button type="button" class="btn btn-secondary btn-small" data-job-copy="${i}">Copiar cobrança</button>
         <button type="button" class="btn btn-secondary btn-small" data-job-paid="${i}">Marcar pago</button>` : ""}
         <button type="button" class="btn btn-secondary btn-small" data-job-edit="${i}">Editar</button>
         <button type="button" class="btn btn-danger btn-small" data-job-del="${i}">Excluir</button>
@@ -697,6 +698,8 @@ function renderJobs(){
     j.valorPagoCents = j.valorTotalCents;
     await persistJobs();
   });
+  document.querySelectorAll("[data-job-pix]").forEach(b =>
+    b.onclick = () => openPixModal(jobs[+b.dataset.jobPix]));
   document.querySelectorAll("[data-job-copy]").forEach(b => b.onclick = async () => {
     try {
       await navigator.clipboard.writeText(chargeMessage(jobs[+b.dataset.jobCopy]));
@@ -859,3 +862,115 @@ $("#jobs-import-file").addEventListener("change", async e => {
       if (mudou) calcular();
     }).catch(() => {});
 })();
+
+// ---- Cobrança Pix (copia e cola + QR) ----
+const pixSettings = {chave: "", nome: "", cidade: ""};
+function pixClean(str, max) {
+  return (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 ]/g, "").trim().toUpperCase().slice(0, max) || "LOOT BOX 3D";
+}
+function pixField(id, value) {
+  return id + String(value.length).padStart(2, "0") + value;
+}
+function pixCrc16(payload) {
+  let crc = 0xFFFF;
+  for (let i = 0; i < payload.length; i++) {
+    crc ^= payload.charCodeAt(i) << 8;
+    for (let b = 0; b < 8; b++)
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+    crc &= 0xFFFF;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+function pixPayload(valorReais, descricao) {
+  const chave = pixSettings.chave.trim();
+  const merchant = pixField("00", "BR.GOV.BCB.PIX") + pixField("01", chave) +
+    (descricao ? pixField("02", pixClean(descricao, 40)) : "");
+  let payload = pixField("00", "01") + pixField("26", merchant) +
+    pixField("52", "0000") + pixField("53", "986") +
+    pixField("54", valorReais.toFixed(2)) + pixField("58", "BR") +
+    pixField("59", pixClean(pixSettings.nome, 25)) +
+    pixField("60", pixClean(pixSettings.cidade || "FORTALEZA", 15)) +
+    pixField("62", pixField("05", "***")) + "6304";
+  return payload + pixCrc16(payload);
+}
+async function loadPixSettings() {
+  try {
+    const r = await fetch("/api/settings", {headers: authHeaders()});
+    if (!r.ok) return;
+    const st = (await r.json()).settings || {};
+    pixSettings.chave = st.pixChave || "";
+    pixSettings.nome = st.pixNome || "";
+    pixSettings.cidade = st.pixCidade || "";
+    $("#pix-chave").value = pixSettings.chave;
+    $("#pix-nome").value = pixSettings.nome;
+    $("#pix-cidade").value = pixSettings.cidade;
+    if (typeof renderJobs === "function") renderJobs();
+  } catch (e) { /* ignora */ }
+}
+let pixSaveTimer;
+function savePixSettings() {
+  pixSettings.chave = $("#pix-chave").value.trim();
+  pixSettings.nome = $("#pix-nome").value.trim();
+  pixSettings.cidade = $("#pix-cidade").value.trim();
+  clearTimeout(pixSaveTimer);
+  pixSaveTimer = setTimeout(async () => {
+    try {
+      const r = await fetch("/api/settings", {method: "PUT", headers: authHeaders(),
+        body: JSON.stringify({settings: {pixChave: pixSettings.chave,
+          pixNome: pixSettings.nome, pixCidade: pixSettings.cidade}})});
+      $("#pix-feedback").textContent = r.ok
+        ? "Chave Pix salva no servidor. ✅" : "Não consegui salvar a chave Pix.";
+      if (r.ok && typeof renderJobs === "function") renderJobs();
+    } catch (e) { $("#pix-feedback").textContent = "Não consegui salvar a chave Pix."; }
+  }, 700);
+}
+["#pix-chave", "#pix-nome", "#pix-cidade"].forEach(sel => {
+  const el = $(sel);
+  if (el) el.addEventListener("input", savePixSettings);
+});
+function openPixModal(j) {
+  const falta = Math.max(0, (j.valorTotalCents || 0) - (j.valorPagoCents || 0)) / 100;
+  if (!pixSettings.chave) {
+    alert("Cadastra tua chave Pix no painel Cobrança Pix, logo abaixo da lista de trabalhos.");
+    $("#pix-chave")?.focus();
+    return;
+  }
+  const code = pixPayload(falta, "Loot Box 3D " + j.produto);
+  $("#pix-modal-info").textContent =
+    `${j.produto} — ${j.cliente}: ${money(falta)}`;
+  $("#pix-code").value = code;
+  $("#pix-modal-feedback").textContent = "";
+  try {
+    const qr = qrcode(0, "M");
+    qr.addData(code);
+    qr.make();
+    $("#pix-qr").innerHTML = qr.createSvgTag({cellSize: 6, margin: 12, scalable: true});
+  } catch (e) { $("#pix-qr").innerHTML = ""; }
+  const wa = waDigits(j.telefone);
+  const waLink = $("#pix-wa");
+  if (wa) {
+    const msg = "📦 *Loot Box 3D*\n===================\n" +
+      `🎮 *${j.produto}*\n💰 *${money(falta)}*\n===================\n` +
+      `💠 Pix copia e cola:\n${code}`;
+    waLink.href = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+    waLink.hidden = false;
+  } else waLink.hidden = true;
+  $("#pix-modal").hidden = false;
+  $("#pix-copy").focus();
+}
+$("#pix-close")?.addEventListener("click", () => { $("#pix-modal").hidden = true; });
+$("#pix-modal")?.addEventListener("click", e => {
+  if (e.target.id === "pix-modal") $("#pix-modal").hidden = true;
+});
+$("#pix-copy")?.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("#pix-code").value);
+    $("#pix-modal-feedback").textContent = "Código Pix copiado. ✅";
+  } catch (e) {
+    $("#pix-code").select();
+    document.execCommand("copy");
+    $("#pix-modal-feedback").textContent = "Código Pix copiado. ✅";
+  }
+});
+loadPixSettings();

@@ -251,6 +251,16 @@
       </div>
       <p id="jobs-feedback" role="status"></p>
     </section>
+    <section class="panel" aria-labelledby="pix-title">
+      <h2 id="pix-title">💠 Cobrança Pix</h2>
+      <p class="muted">Cadastra tua chave Pix uma vez: em cada trabalho com valor em aberto aparece o botão <strong>Pix QR</strong>, que gera o Pix copia e cola e o QR code com o valor que falta pagar. Fica salvo no servidor pra ti e pra Elba.</p>
+      <div class="form-grid">
+        <div><label for="pix-chave">Chave Pix</label><input id="pix-chave" type="text" placeholder="e-mail, telefone, CPF/CNPJ ou chave aleatória" autocomplete="off"></div>
+        <div><label for="pix-nome">Nome do recebedor</label><input id="pix-nome" type="text" maxlength="25" placeholder="Ex.: Jayckson Amorim" autocomplete="off"></div>
+        <div><label for="pix-cidade">Cidade</label><input id="pix-cidade" type="text" maxlength="15" placeholder="Fortaleza" autocomplete="off"></div>
+      </div>
+      <p id="pix-feedback" role="status"></p>
+    </section>
     <section class="panel">
       <h2>Backup / Importação</h2>
       <p class="muted">Exporte uma cópia dos trabalhos ou importe um JSON (backup ou migração do controle antigo). A importação ignora trabalhos que já existem, sem duplicar.</p>
@@ -342,6 +352,22 @@
   </div>
   </div>
 </main>
+<div id="pix-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="pix-modal-title">
+  <div class="modal-card">
+    <h2 id="pix-modal-title">💠 Cobrança Pix</h2>
+    <p id="pix-modal-info" class="muted"></p>
+    <div id="pix-qr" style="text-align:center"></div>
+    <label for="pix-code">Pix copia e cola</label>
+    <textarea id="pix-code" rows="4" readonly></textarea>
+    <div class="row-actions" style="margin-top:12px">
+      <button type="button" class="btn btn-cta btn-small" id="pix-copy">Copiar código Pix</button>
+      <a class="btn btn-secondary btn-small" id="pix-wa" target="_blank" rel="noopener" hidden>Cobrar no WhatsApp</a>
+      <button type="button" class="btn btn-secondary btn-small" id="pix-close">Fechar</button>
+    </div>
+    <p id="pix-modal-feedback" role="status"></p>
+  </div>
+</div>
+<script src="assets/qrcode.min.js"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>
