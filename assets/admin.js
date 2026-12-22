@@ -774,8 +774,9 @@ $("#job-form").addEventListener("submit", async e => {
     createdAt: new Date().toISOString()
   };
   const idx = jobs.findIndex(j => j.id === job.id);
-  if (idx >= 0) { job.createdAt = jobs[idx].createdAt; jobs[idx] = job; }
-  else { jobs.unshift(job); jobsPage = 1; jobsFilter = ""; $("#jobs-filter").value = "";
+  if (idx >= 0) { job.createdAt = jobs[idx].createdAt; job.codigo = jobs[idx].codigo; jobs[idx] = job; }
+  else { job.codigo = Math.random().toString(36).slice(2,8) + Math.random().toString(36).slice(2,6);
+    jobs.unshift(job); jobsPage = 1; jobsFilter = ""; $("#jobs-filter").value = "";
     jobsSearch = ""; clearSearch("#jobs-search"); }
   resetJobForm();
   await persistJobs();
