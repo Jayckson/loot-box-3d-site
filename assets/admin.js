@@ -490,7 +490,7 @@ const fmtDate = iso => iso ? new Date(iso).toLocaleString("pt-BR",
 // Abas
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
-  ["catalogo","pedidos","impressoes"].forEach(name =>
+  ["catalogo","pedidos","impressoes","calculadora"].forEach(name =>
     $("#tab-" + name).hidden = name !== t.dataset.tab);
 });
 function showTab(name){
