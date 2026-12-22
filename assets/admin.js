@@ -361,6 +361,7 @@ async function enterAdmin(label){
   loadOrders();
   loadJobs();
   loadOrcamentos();
+  loadOrcOptions();
   // Calculadora e Pix leem /api/settings: antes do login a leitura dá 401,
   // então relê agora que há sessão (senão aparelho novo mostra vazio/padrão
   // e o primeiro toque salvaria por cima do que já está no servidor).
@@ -1031,6 +1032,112 @@ loadPixSettings();
 let orcamentos = [];
 let orcFilter = "", orcSearch = "", orcPage = 1;
 const ORC_STATUS = ["rascunho", "enviado", "aprovado", "recusado"];
+// Listas padrão do item: select + "Outro…" (campo livre). Tipos digitados
+// ficam salvos no servidor (/api/settings) para os próximos orçamentos,
+// valendo para Jayckson e Elba. O valor salvo no item continua texto livre.
+const ORC_MATERIAIS_PADRAO = ["PLA", "PLA Premium", "PLA Silk", "PLA Fosco (Matte)",
+  "PLA Madeira (Wood)", "PETG", "ABS", "ASA", "TPU (Flexível)", "Nylon", "Resina"];
+const ORC_RESOLUCOES_PADRAO = ["0,08 mm", "0,12 mm", "0,16 mm", "0,20 mm", "0,24 mm", "0,28 mm"];
+let orcMateriaisCustom = [], orcResolucoesCustom = [];
+let orcOptionsLoaded = false;
+const orcOptKey = v => String(v || "").trim().toLowerCase()
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// "0,2mm" / "0.2 mm" equivalem ao padrão "0,20 mm".
+function orcCanonicalResolucao(v){
+  const m = String(v || "").trim().match(/^(\d+(?:[.,]\d+)?)\s*mm$/i);
+  if (!m) return null;
+  const n = parseFloat(m[1].replace(",", "."));
+  return ORC_RESOLUCOES_PADRAO.find(d =>
+    Math.abs(parseFloat(d.replace(",", ".")) - n) < 0.0001) || null;
+}
+function orcMergeOptions(list, values, defaults, canonicalFn){
+  let changed = false;
+  for (const raw of values || []) {
+    const v = String(raw || "").trim().slice(0, 60);
+    if (!v || defaults.some(d => orcOptKey(d) === orcOptKey(v))) continue;
+    if (canonicalFn && canonicalFn(v)) continue;
+    if (list.some(x => orcOptKey(x) === orcOptKey(v))) continue;
+    list.push(v); changed = true;
+  }
+  return changed;
+}
+const orcMaterialOptions = () => [...ORC_MATERIAIS_PADRAO, ...orcMateriaisCustom];
+const orcResolucaoOptions = () => [...ORC_RESOLUCOES_PADRAO, ...orcResolucoesCustom];
+function buildOrcOptions(sel, options, placeholder){
+  sel.innerHTML = "";
+  const add = (value, text) => {
+    const o = document.createElement("option");
+    o.value = value; o.textContent = text; sel.appendChild(o);
+  };
+  add("", placeholder);
+  options.forEach(v => add(v, v));
+  add("__outro__", "Outro… (digitar)");
+}
+function setOrcField(div, kind, value){
+  const sel = div.querySelector(`.oi-${kind}-select`);
+  const input = div.querySelector(`.oi-${kind}-custom`);
+  const options = kind === "material" ? orcMaterialOptions() : orcResolucaoOptions();
+  const raw = String(value || "").trim();
+  let match = options.find(o => orcOptKey(o) === orcOptKey(raw));
+  if (!match && kind === "resolucao") match = orcCanonicalResolucao(raw);
+  if (!raw) { sel.value = ""; input.value = ""; input.hidden = true; }
+  else if (match) { sel.value = match; input.value = ""; input.hidden = true; }
+  else { sel.value = "__outro__"; input.value = raw; input.hidden = false; }
+}
+function getOrcField(div, kind){
+  const sel = div.querySelector(`.oi-${kind}-select`);
+  return sel.value === "__outro__"
+    ? div.querySelector(`.oi-${kind}-custom`).value.trim() : sel.value;
+}
+// Recarrega as opções dos itens já na tela preservando o que foi escolhido/digitado.
+function refreshOrcOptionSelects(){
+  document.querySelectorAll(".orc-item").forEach(div => {
+    const material = getOrcField(div, "material");
+    const resolucao = getOrcField(div, "resolucao");
+    buildOrcOptions(div.querySelector(".oi-material-select"),
+      orcMaterialOptions(), "Selecione o material");
+    buildOrcOptions(div.querySelector(".oi-resolucao-select"),
+      orcResolucaoOptions(), "Selecione a resolução");
+    setOrcField(div, "material", material);
+    setOrcField(div, "resolucao", resolucao);
+  });
+}
+// Lê as listas customizadas do servidor. Chamado após o login (enterAdmin):
+// antes disso a leitura daria 401 e a lista pareceria vazia.
+async function loadOrcOptions(){
+  try {
+    const r = await fetch("/api/settings", {headers: authHeaders()});
+    if (!r.ok) return false;
+    const st = (await r.json()).settings || {};
+    orcMergeOptions(orcMateriaisCustom,
+      Array.isArray(st.orcMateriais) ? st.orcMateriais : [], ORC_MATERIAIS_PADRAO);
+    orcMergeOptions(orcResolucoesCustom,
+      Array.isArray(st.orcResolucoes) ? st.orcResolucoes : [],
+      ORC_RESOLUCOES_PADRAO, orcCanonicalResolucao);
+    orcOptionsLoaded = true;
+    refreshOrcOptionSelects();
+    return true;
+  } catch (e) { return false; }
+}
+// Ao salvar um orçamento, tipos novos digitados entram na lista do servidor
+// (PUT mescla: não apaga calculadora nem Pix). Relê antes de gravar para
+// não sobrescrever tipos acrescentados no outro aparelho.
+async function rememberOrcOptions(itens){
+  let changed = false;
+  changed = orcMergeOptions(orcMateriaisCustom,
+    itens.map(i => i.material), ORC_MATERIAIS_PADRAO) || changed;
+  changed = orcMergeOptions(orcResolucoesCustom,
+    itens.map(i => i.resolucao), ORC_RESOLUCOES_PADRAO,
+    orcCanonicalResolucao) || changed;
+  if (!changed) return;
+  refreshOrcOptionSelects();
+  if (!(await loadOrcOptions())) return; // sem ler o servidor, não sobrescreve
+  try {
+    await fetch("/api/settings", {method: "PUT", headers: authHeaders(),
+      body: JSON.stringify({settings: {orcMateriais: orcMateriaisCustom,
+        orcResolucoes: orcResolucoesCustom}})});
+  } catch (e) { /* fica na lista desta sessão; tenta de novo no próximo save */ }
+}
 const orcNumero = o => "#" + String(o.numero || 0).padStart(3, "0");
 const orcToCents = v => Math.max(0, Math.round((Number(String(v ?? "").replace(",", ".")) || 0) * 100));
 function orcTotals(o){
@@ -1054,6 +1161,15 @@ async function loadOrcamentos(){
     if (r.status === 401) { sessionExpired(); orcamentos = []; renderOrcamentos(); return; }
     if (!r.ok) throw new Error(r.status);
     orcamentos = (await r.json()).orcamentos || [];
+    // Tipos já usados em orçamentos salvos também viram opção da lista.
+    let optChanged = false;
+    optChanged = orcMergeOptions(orcMateriaisCustom,
+      orcamentos.flatMap(o => (o.itens || []).map(i => i.material)),
+      ORC_MATERIAIS_PADRAO) || optChanged;
+    optChanged = orcMergeOptions(orcResolucoesCustom,
+      orcamentos.flatMap(o => (o.itens || []).map(i => i.resolucao)),
+      ORC_RESOLUCOES_PADRAO, orcCanonicalResolucao) || optChanged;
+    if (optChanged) refreshOrcOptionSelects();
   } catch(e) {
     $("#orc-feedback").textContent = "Não consegui carregar os orçamentos do servidor.";
     orcamentos = [];
@@ -1089,9 +1205,13 @@ function orcItemRow(item = {}){
       <div class="field"><label>Tamanho (L × C × A)</label>
         <input class="oi-tamanho" placeholder="Ex.: 80 × 60 × 100 mm"></div>
       <div class="field"><label>Material</label>
-        <input class="oi-material" placeholder="Ex.: PLA Premium"></div>
+        <select class="oi-material-select" aria-label="Material de impressão"></select>
+        <input class="oi-material-custom" placeholder="Digite o tipo de filamento" aria-label="Outro material" hidden>
+        <small class="field-hint">Não achou na lista? Escolha “Outro…” e digite — fica salvo para os próximos orçamentos.</small></div>
       <div class="field"><label>Resolução</label>
-        <input class="oi-resolucao" placeholder="Ex.: 0,2 mm"></div>
+        <select class="oi-resolucao-select" aria-label="Resolução de impressão"></select>
+        <input class="oi-resolucao-custom" placeholder="Ex.: 0,10 mm" aria-label="Outra resolução" hidden>
+        <small class="field-hint">Altura da camada. “Outro…” permite digitar outro valor.</small></div>
       <div class="field"><label>Quantidade</label>
         <input class="oi-quantidade" type="number" min="1" step="1" value="1"></div>
       <div class="field"><label>Valor unitário (R$)</label>
@@ -1106,8 +1226,20 @@ function orcItemRow(item = {}){
     <button type="button" class="btn btn-danger btn-small oi-remove">Remover item</button>`;
   div.querySelector(".oi-produto").value = item.produto || "";
   div.querySelector(".oi-tamanho").value = item.tamanho || "";
-  div.querySelector(".oi-material").value = item.material || "";
-  div.querySelector(".oi-resolucao").value = item.resolucao || "";
+  buildOrcOptions(div.querySelector(".oi-material-select"),
+    orcMaterialOptions(), "Selecione o material");
+  buildOrcOptions(div.querySelector(".oi-resolucao-select"),
+    orcResolucaoOptions(), "Selecione a resolução");
+  setOrcField(div, "material", item.material);
+  setOrcField(div, "resolucao", item.resolucao);
+  ["material", "resolucao"].forEach(kind => {
+    const sel = div.querySelector(`.oi-${kind}-select`);
+    const input = div.querySelector(`.oi-${kind}-custom`);
+    sel.addEventListener("change", () => {
+      input.hidden = sel.value !== "__outro__";
+      if (!input.hidden) input.focus();
+    });
+  });
   div.querySelector(".oi-quantidade").value = item.quantidade || 1;
   div.querySelector(".oi-valor").value =
     item.valorUnitarioCents ? (item.valorUnitarioCents / 100).toFixed(2) : "";
@@ -1151,8 +1283,8 @@ function readOrcItems(){
   return [...document.querySelectorAll(".orc-item")].map(div => ({
     produto: div.querySelector(".oi-produto").value.trim(),
     tamanho: div.querySelector(".oi-tamanho").value.trim(),
-    material: div.querySelector(".oi-material").value.trim(),
-    resolucao: div.querySelector(".oi-resolucao").value.trim(),
+    material: getOrcField(div, "material"),
+    resolucao: getOrcField(div, "resolucao"),
     quantidade: Math.max(1, parseInt(div.querySelector(".oi-quantidade").value, 10) || 1),
     valorUnitarioCents: orcToCents(div.querySelector(".oi-valor").value),
     imagem: driveImageUrl(div.querySelector(".oi-imagem").value) ||
@@ -1389,6 +1521,7 @@ $("#orc-form").addEventListener("submit", async e => {
   if (await persistOrcamentos(idx >= 0
       ? `Orçamento ${orcNumero(orcamentos.find(o => o.id === orc.id) || orc)} atualizado.`
       : "Orçamento salvo no servidor.")) {
+    await rememberOrcOptions(itens);
     resetOrcForm();
   } else {
     $("#orc-form-feedback").textContent = "Não consegui salvar. Confira a conexão e tente de novo.";

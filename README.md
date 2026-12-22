@@ -188,8 +188,11 @@ o JSON de migração é entregue separadamente ao dono.
 A aba **📄 Orçamentos** guarda orçamentos livres (sem depender dos
 anúncios do catálogo), com número sequencial (#001, #002…), cliente,
 WhatsApp opcional, um ou mais itens (produto, tamanho L × C × A,
-material, resolução, quantidade, valor unitário e imagem opcional —
-link do Drive é convertido como no catálogo), desconto, validade em
+material e resolução escolhidos em lista — tipos de filamento e alturas
+de camada padrão, com opção “Outro…” para digitar um valor novo, que fica
+salvo no servidor em `/api/settings` para os próximos orçamentos —,
+quantidade, valor unitário e imagem opcional — link do Drive é
+convertido como no catálogo), desconto, validade em
 dias ou data, observações e status (rascunho → enviado → aprovado /
 recusado). Os dados ficam no KV (chave `orcamentos`), protegidos pelo
 login do admin; nada é público.

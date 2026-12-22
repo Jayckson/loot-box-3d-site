@@ -205,6 +205,7 @@ select.status-select option{color:#0F172A}
 .orc-item-head strong{font-family:Fredoka,sans-serif}
 .orc-item-subtotal{font-weight:900;color:var(--amarelo);white-space:nowrap}
 .orc-item .image-preview img{max-width:120px;max-height:120px}
+.orc-item [hidden]{display:none!important}
 
 /* Orçamento imprimível (PDF pelo navegador): fundo claro, marca nos detalhes */
 #orcamento-print{display:none}
